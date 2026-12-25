@@ -79,7 +79,7 @@ The first time you open saved pages, Chrome asks to allow those sites. That is w
 - Sharh is an independent project. It is not made by, approved by or connected to X, Google, Anthropic, OpenAI or any site you mark up. Their names belong to them.
 
 ## Privacy
-No account, no server, no tracking. [Read the privacy policy](docs/privacy.html).
+No account, no server, no tracking. [Read the privacy policy](https://hossamudin.github.io/sharh/privacy.html).
 
 ## Help build it
 See [CONTRIBUTING.md](CONTRIBUTING.md). `extension/` is the extension, `store/` has the images and texts for the Chrome Web Store, and `node scripts/package.mjs` builds the zip.

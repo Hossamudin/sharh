@@ -2,7 +2,7 @@
 
 ## What only you can do
 1. Go to https://chrome.google.com/webstore/devconsole, sign in, turn on 2-Step Verification, and pay the one-time registration fee. The developer email cannot be changed later, so choose it carefully. Egypt, the UAE and Saudi Arabia are supported.
-2. The privacy policy is `docs/privacy.html`. Once the GitHub repository is public with Pages on, its address is https://hossamudin.github.io/sharh/privacy.html.
+2. The privacy policy is `docs/privacy.html`. Its address is https://hossamudin.github.io/sharh/privacy.html.
 3. Click **New item** and upload `sharh-2.1.0.zip`.
 4. Paste the texts below, upload the images from this folder, and submit. Google says review usually takes a few days and can take a few weeks.
 
@@ -93,7 +93,7 @@ Sharh does not record video. Use it with OBS, Loom or any screen recorder. It is
 
 **Data usage:** Nothing is collected or sent to the developer. When the user turns on hiding of private details, the page's text is checked on the device to decide what to cover, and nothing found is saved. Read each checkbox and answer for yourself. Page addresses and highlighted text are kept only on the user's device.
 
-**Privacy policy link:** https://hossamudin.github.io/sharh/privacy.html (works once the repository is public with Pages on).
+**Privacy policy link:** https://hossamudin.github.io/sharh/privacy.html
 
 ## Sharing it before the store approves it
 Send people the zip. They unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder. It does not update itself this way.
