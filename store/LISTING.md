@@ -1,0 +1,99 @@
+# Publishing Sharh on the Chrome Web Store
+
+## What only you can do
+1. Go to https://chrome.google.com/webstore/devconsole, sign in, turn on 2-Step Verification, and pay the one-time registration fee. The developer email cannot be changed later, so choose it carefully. Egypt, the UAE and Saudi Arabia are supported.
+2. The privacy policy is `docs/privacy.html`. Once the GitHub repository is public with Pages on, its address is https://hossamudin.github.io/sharh/privacy.html.
+3. Click **New item** and upload `sharh-2.1.0.zip`.
+4. Paste the texts below, upload the images from this folder, and submit. Google says review usually takes a few days and can take a few weeks.
+
+Tip: choose **Unlisted** first. Only people with your link can install it, it goes through the same review, and you can switch to Public later.
+
+There is already a small extension called "Sharh Notes" in the store. To use another name, change `name` and `short` in `extension/_locales/en/messages.json` and `ar/messages.json`.
+
+## Store listing
+**Category:** pick the closest productivity or tools category. **Language:** English, then add Arabic.
+**Images:** `icon-128.png`, `screenshot-1` to `screenshot-5`, `promo-small-440x280.png`, `promo-marquee-1400x560.png`.
+
+### Description (English)
+Sharh helps you explain web pages on video. Mark up the real page first, then press one key for each step while your screen recorder is running.
+
+ON ANY PAGE
+• Focus: blur everything except the part you are talking about
+• Highlight, box, arrow, freehand and labels, in English or Arabic
+• Hide a number and reveal it when you are ready
+• Zoom to a part of the page, or hold Ctrl and scroll to zoom freely
+• Quick ink that fades by itself
+• Move, resize, recolour or remove any mark, with undo and redo
+
+HIDE PRIVATE DETAILS
+Press X to cover emails, phone numbers, card numbers, passwords and API keys, plus any words you list. It keeps working while the page changes and while you type, so it helps with live videos too. It cannot read text inside pictures or videos and it can miss things, so always check your recording before you publish.
+
+A CURSOR FOR EVERY MOMENT
+Faded, big arrow, hand, halo, laser, spotlight or reading line. Change the size, opacity and colour, and switch with one key while recording.
+
+A LIBRARY FOR YOUR VIDEOS
+Keep pages, X posts, pictures and clips together in a project. Open them again with your marks in place, or present the whole project from the first page to the last.
+
+NOTES ONLY YOU SEE
+Write what to say at each step. Your notes and a timer open in a separate window, on your second screen if you have one.
+
+PRIVATE
+No account, no tracking. Everything stays on your computer.
+
+FREE AND OPEN SOURCE
+Made by Hossamudin Hassan. Code: https://github.com/Hossamudin/sharh
+
+Sharh does not record video. Use it with OBS, Loom or any screen recorder. It is an independent project and is not connected to X, Google or any site you mark up.
+
+### Description (Arabic)
+شرح يساعدك على شرح صفحات الويب في الفيديو. ضع علاماتك على الصفحة الحقيقية أولًا، ثم اضغط زرًا واحدًا لكل خطوة أثناء تسجيل الشاشة.
+
+في أي صفحة
+• تركيز: موّه كل شيء ما عدا الجزء الذي تتحدث عنه
+• تظليل ومربع وسهم ورسم حر وملصقات بالعربية أو الإنجليزية
+• أخفِ رقمًا واكشفه في الوقت المناسب
+• كبّر أي جزء، أو اضغط Ctrl مع عجلة الفأرة للتكبير الحر
+• حبر سريع يختفي وحده
+• انقل أي علامة أو غيّر حجمها ولونها أو احذفها، مع تراجع وإعادة
+
+إخفاء البيانات الخاصة
+اضغط X لتغطية الإيميلات وأرقام الهاتف والبطاقات وكلمات السر ومفاتيح API، وأي كلمات تضيفها. ويستمر أثناء تغيّر الصفحة وأثناء الكتابة، فيفيدك في البث المباشر أيضًا. لا يقرأ النص داخل الصور أو الفيديو وقد يفوته شيء، فراجع التسجيل دائمًا قبل النشر.
+
+مؤشر لكل لحظة
+شفاف، سهم كبير، يد، هالة، ليزر، كشاف، أو سطر القراءة. غيّر الحجم ودرجة الظهور واللون، وبدّل بينها بزر واحد أثناء التسجيل.
+
+مكتبة لفيديوهاتك
+اجمع الصفحات ومنشورات X والصور والمقاطع في مشروع واحد. افتحها لاحقًا وعلاماتك في مكانها، أو اعرض المشروع كله من أول صفحة إلى آخرها.
+
+ملاحظات لا يراها غيرك
+اكتب ما ستقوله في كل خطوة. تظهر ملاحظاتك مع مؤقت في نافذة منفصلة، وعلى شاشتك الثانية إن وجدت.
+
+خصوصية
+بدون حساب وبدون تتبع. كل شيء يبقى على جهازك.
+
+مجاني ومفتوح المصدر
+من إعداد حسام الدين حسن. الكود: https://github.com/Hossamudin/sharh
+
+شرح لا يسجّل الفيديو. استخدمه مع OBS أو Loom أو أي برنامج تسجيل. وهو مشروع مستقل لا صلة له بموقع X أو Google أو أي موقع تشرحه.
+
+## Privacy tab
+**Single purpose:** Mark up web pages and present those marks step by step while recording or presenting a screen.
+
+| Permission | Justification |
+|---|---|
+| activeTab | Shows the markup tools on the current page when the user clicks the icon or presses the shortcut, and takes the screenshot the user asks for. |
+| scripting | Adds the markup toolbar and drawing layer to that page. All code is inside the package. |
+| storage | Saves the user's marks, notes and settings on their computer. |
+| unlimitedStorage | Projects can hold the user's own images and video clips, which are larger than the default limit. |
+| contextMenus | Adds "Open the Library" and "How to use Sharh" to the extension icon's menu. |
+| system.display | Opens the private notes window on the second monitor, so it stays out of the recording. |
+| Host permission (optional) | Requested only when the user reopens pages saved in a project, and only for those sites, so their marks can be shown again. Not requested at install. |
+
+**Remote code:** No. X posts are shown in an iframe from platform.twitter.com, which has no access to the extension.
+
+**Data usage:** Nothing is collected or sent to the developer. When the user turns on hiding of private details, the page's text is checked on the device to decide what to cover, and nothing found is saved. Read each checkbox and answer for yourself. Page addresses and highlighted text are kept only on the user's device.
+
+**Privacy policy link:** https://hossamudin.github.io/sharh/privacy.html (works once the repository is public with Pages on).
+
+## Sharing it before the store approves it
+Send people the zip. They unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder. It does not update itself this way.

@@ -1,0 +1,51 @@
+body { display: grid; grid-template-columns: 264px 1fr; }
+#rail { background: var(--ink); border-inline-end: 1px solid var(--line); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 12px; height: 100vh; position: sticky; top: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 18px; font-weight: 700; }
+.brand img { width: 28px; height: 28px; }
+#rail nav { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 2px; align-content: start; margin: 0 -4px; padding: 2px 4px; }
+#rail nav button { width: 100%; justify-content: space-between; background: none; padding: 7px 10px; font-weight: 400; }
+#rail nav button:hover { background: var(--raise); }
+#rail nav button span:first-child { overflow: hidden; text-overflow: ellipsis; }
+#rail nav button span:last-child { color: var(--mute); font-variant-numeric: tabular-nums; }
+#rail nav button[aria-current=true] { font-weight: 600; }
+#rail nav button[aria-current=true] span:first-child { background: linear-gradient(transparent 62%, rgba(255, 217, 46, .55) 62% 92%, transparent 92%); }
+#rail nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+#rail footer { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 10px; }
+#rail footer button { justify-content: flex-start; padding: 5px 10px; min-height: 32px; font-size: 13px; }
+#rail footer p { padding: 6px 10px 0; font-size: 12px; color: var(--mute); }
+main { padding: 26px 34px 60px; min-width: 0; max-width: 1500px; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#name { flex: 1 1 260px; font-size: 26px; font-weight: 700; background: none; border-color: transparent; padding: 2px 8px; margin-inline-start: -9px; line-height: 1.4; }
+#name:hover { border-color: var(--line); }
+h1.plain { flex: 1; font-size: 26px; }
+.adder { display: flex; gap: 8px; margin-top: 18px; }
+.adder input { flex: 1; }
+#msg { min-height: 21px; margin: 8px 2px; color: var(--mark); }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; list-style: none; margin: 0; padding: 0; }
+.card { position: relative; background: var(--ink); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.card:hover { border-color: #4a4d57; }
+.card.over { box-shadow: 0 0 0 2px var(--mark); }
+.card.lift { opacity: .4; }
+.thumb { display: grid; place-items: center; aspect-ratio: 16 / 9; width: 100%; padding: 0; border-radius: 0; background: #0b0c0e; overflow: hidden; }
+.thumb:hover { background: #0b0c0e; }
+.thumb:focus-visible { outline-offset: -3px; }
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.thumb b { font-size: 34px; color: var(--mute); font-weight: 600; }
+.card .about { padding: 10px 12px 11px; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; }
+.card .no { color: var(--mute); font-variant-numeric: tabular-nums; }
+.card .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .info { grid-column: 2; color: var(--mute); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .acts { position: absolute; top: 8px; inset-inline-end: 8px; display: flex; gap: 4px; opacity: 0; }
+.card:hover .acts, .card:focus-within .acts { opacity: 1; }
+.card .acts button, .card .acts select { min-height: 30px; min-width: 30px; padding: 0 8px; font-size: 13px; background: rgba(23, 24, 28, .92); border: 0; border-radius: 8px; color: inherit; font-family: inherit; }
+.card .acts button:hover { background: #3a3d46; }
+#notes { width: 100%; margin-top: 26px; min-height: 120px; resize: vertical; padding: 12px 14px; line-height: 1.6; }
+.foot { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.foot .end { margin-inline-start: auto; }
+.empty { max-width: 520px; padding: 36px 0; color: var(--mute); display: grid; gap: 8px; }
+.empty h2 { color: var(--text); font-size: 19px; }
+.hint { color: var(--mute); margin-top: 6px; max-width: 60ch; }
+.drop main { outline: 3px dashed var(--mark); outline-offset: -12px; }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; } #rail { position: static; height: auto; } #rail nav { max-height: 180px; } main { padding: 20px 16px 50px; } .adder { flex-wrap: wrap; } .adder input { flex-basis: 100%; } }
+#rail footer a { color: var(--mute); font-size: 12px; padding: 0 10px; text-underline-offset: 3px; }
+#rail footer a:hover { color: var(--text); }

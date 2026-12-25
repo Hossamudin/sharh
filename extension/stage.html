@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sharh Stage</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<aside id="rail">
+  <header><button id="back" type="button" data-t="library"></button><button id="bg" class="quiet" type="button"></button></header>
+  <h1 id="project" dir="auto"></h1>
+  <form id="add">
+    <input id="link" type="text" data-ph="addPh" autocomplete="off">
+    <button type="submit" data-t="add"></button>
+  </form>
+  <button id="pick" type="button" data-t="files"></button>
+  <input id="files" type="file" accept="image/*,video/*" multiple hidden>
+  <p id="msg" role="status"></p>
+  <ol id="list"></ol>
+</aside>
+<main id="canvas"></main>
+<script src="shared.js"></script>
+<script src="store.js"></script>
+<script src="manual.js"></script>
+<script src="guard.js"></script>
+<script src="cursor.js"></script>
+<script src="overlay.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>

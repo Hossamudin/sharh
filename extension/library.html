@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh Library</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<aside id="rail">
+  <div class="brand"><img src="icons/128.png" alt=""><span data-t="library"></span></div>
+  <input id="search" type="search" data-ph="search">
+  <button id="new" type="button" data-t="newP"></button>
+  <nav id="list"></nav>
+  <footer>
+    <button id="help" class="quiet" type="button" data-t="help"></button>
+    <button id="keys" class="quiet" type="button" data-t="shortcuts"></button>
+    <button id="backup" class="quiet" type="button" data-t="backup"></button>
+    <button id="import" class="quiet" type="button" data-t="importB"></button>
+    <button id="lang" class="quiet" type="button" data-t="lang"></button>
+    <p data-t="local"></p>
+    <a href="welcome.html#about" target="_blank" data-t="madeBy"></a>
+    <input id="file" type="file" accept=".sharh,.json,application/json" hidden>
+  </footer>
+</aside>
+<main>
+  <div class="head">
+    <h1 id="title" class="plain" hidden></h1>
+    <input id="name" type="text" data-ph="untitled" maxlength="80" dir="auto" autocomplete="off">
+    <button id="openAll" type="button" data-t="openAll"></button>
+    <button id="present" class="main" type="button" data-t="presentAll"></button>
+  </div>
+  <p id="hint" class="hint" hidden></p>
+  <form id="add" class="adder">
+    <input id="link" type="text" data-ph="addPh" autocomplete="off">
+    <button type="submit" data-t="add"></button>
+    <button id="pick" type="button" data-t="files"></button>
+    <input id="files" type="file" accept="image/*,video/*" multiple hidden>
+  </form>
+  <p id="msg" role="status"></p>
+  <ol id="grid"></ol>
+  <div id="empty" class="empty" hidden></div>
+  <textarea id="notes" data-ph="projNotes" dir="auto"></textarea>
+  <div class="foot">
+    <button id="copy" type="button" data-t="copyText"></button>
+    <button id="export" type="button" data-t="exportP"></button>
+    <button id="del" class="quiet end" type="button" data-t="delP"></button>
+  </div>
+</main>
+<script src="shared.js"></script>
+<script src="store.js"></script>
+<script src="library.js"></script>
+</body>
+</html>

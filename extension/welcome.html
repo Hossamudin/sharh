@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+<div class="wrap">
+  <article>
+    <header><img src="icons/128.png" alt="" width="40" height="40"><b data-w="brand"></b><button id="lang" type="button" data-t="lang"></button></header>
+    <h1 data-w="h1"></h1>
+    <p class="lead" data-w="lead"></p>
+    <h2 data-w="pTitle"></h2>
+    <p data-w="p1"></p>
+    <p data-w="p2"></p>
+    <h2 data-w="lookTitle"></h2>
+    <p data-w="lookText"></p>
+    <table id="looks"></table>
+    <h2 data-w="keysTitle"></h2>
+    <table id="keys"></table>
+    <h2 data-w="recTitle"></h2>
+    <ul id="rec"></ul>
+    <h2 data-w="privTitle"></h2>
+    <p data-w="priv"></p>
+    <h2 data-w="fairTitle"></h2>
+    <ul id="fair"></ul>
+    <section id="about">
+      <img src="icons/author.jpg" alt="" width="88" height="88">
+      <div><h2 data-w="byTitle"></h2><p data-w="by"></p><p id="links"></p></div>
+    </section>
+  </article>
+  <aside>
+    <h2 data-w="tryTitle"></h2>
+    <ol id="todo"></ol>
+    <p id="done" data-w="done" hidden></p>
+    <button id="lib" class="main" type="button" data-t="openLib"></button>
+  </aside>
+</div>
+<script src="shared.js"></script>
+<script src="manual.js"></script>
+<script src="guard.js"></script>
+<script src="cursor.js"></script>
+<script src="overlay.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

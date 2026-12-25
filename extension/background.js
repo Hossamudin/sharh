@@ -1,0 +1,216 @@
+importScripts('shared.js', 'store.js');
+const FILES = ['shared.js', 'guard.js', 'cursor.js', 'overlay.js'];
+const HOME = chrome.runtime.getURL('');
+const LIB = HOME + 'library.html', STAGE = HOME + 'stage.html', NOTES = HOME + 'notes.html', WELCOME = HOME + 'welcome.html';
+
+/* What is going on right now. Chrome stops this script when idle, so it is kept in session storage and changed one step at a time. */
+let queue = Promise.resolve();
+function change(fn) {
+  const job = queue.then(async () => {
+    const s = { open: [], tabs: {}, stage: null, run: null, armed: null, fresh: {}, last: null, notes: null, ...(await chrome.storage.session.get('s')).s };
+    const out = await fn(s);
+    await chrome.storage.session.set({ s });
+    return out;
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+const alive = id => chrome.tabs.get(id).then(t => t, () => null);
+const front = async id => { const t = await chrome.tabs.update(id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); return t; };
+const announce = msg => chrome.runtime.sendMessage(msg).catch(() => {});
+// Web pages hear tab messages; Sharh's own pages hear runtime messages addressed to their tab.
+const tell = (tabId, msg) => Promise.all([chrome.tabs.sendMessage(tabId, msg).catch(() => {}), announce({ ...msg, to: tabId })]);
+
+const lines = new Map();                               // one injection at a time per tab, so two can never cancel each other
+function inject(tabId, auto) {
+  const job = (lines.get(tabId) || Promise.resolve()).then(() => injectNow(tabId, auto));
+  lines.set(tabId, job.catch(() => {}));
+  return job;
+}
+async function injectNow(tabId, auto) {
+  const target = { tabId };
+  if (auto) await chrome.scripting.executeScript({ target, func: () => { globalThis.__sharhAuto = true; } });
+  await chrome.scripting.executeScript({ target, files: FILES });
+}
+async function openPage(url, find = url) {
+  const [ctx] = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).filter(c => c.documentUrl?.startsWith(find));
+  if (ctx) { if (url !== find) await chrome.tabs.update(ctx.tabId, { url }); return front(ctx.tabId); }
+  return chrome.tabs.create({ url });
+}
+const library = async projectId => openPage(LIB + (projectId ? '#' + projectId : ''), LIB);
+
+/* ---- the current project ---- */
+async function currentProject() {
+  const { lastProject } = await chrome.storage.local.get('lastProject');
+  const p = (lastProject && await Store.project(lastProject)) || (await Store.projects())[0];
+  Sharh.pickLang(await Sharh.settings());
+  return p || Store.addProject(Sharh.t('first'));
+}
+const useProject = id => chrome.storage.local.set({ lastProject: id });
+async function capture(windowId, width) {
+  const url = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+  const blob = await (await fetch(url)).blob();
+  if (!width) return { url, blob };
+  const bmp = await createImageBitmap(blob), k = Math.min(1, width / bmp.width), c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { url, blob: await c.convertToBlob({ type: 'image/jpeg', quality: 0.82 }) };
+}
+
+/* ---- opening Sharh ---- */
+chrome.action.onClicked.addListener(async tab => {
+  if (tab.url?.startsWith(HOME)) { announce({ type: 'toggle', to: tab.id }); return; }
+  const armed = await change(s => { const a = s.armed === tab.id; s.armed = null; return a; });
+  if (armed) { tell(tab.id, { type: 'armed' }); return; }
+  try { await inject(tab.id); }
+  catch {                                             // the Web Store, PDFs from disk, browser pages
+    if (/^(https?|file):/.test(tab.url || '')) try { await picture(tab); return; } catch { /* not allowed either */ }
+    library();
+  }
+});
+async function picture(tab) {                         // cannot be marked directly: put a picture of it on the Stage instead
+  const p = await currentProject(), { blob } = await capture(tab.windowId);
+  const it = await Store.add(p.id, { type: 'image', blob, title: tab.title, url: tab.url });
+  openPage(`${STAGE}?p=${p.id}#${it.id}`, STAGE);
+}
+chrome.commands.onCommand.addListener(c => { if (c === 'open-library') library(); });
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  Sharh.pickLang(await Sharh.settings());
+  await chrome.contextMenus.removeAll();
+  chrome.contextMenus.create({ id: 'library', title: Sharh.t('openLib'), contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'help', title: Sharh.t('help'), contexts: ['action'] });
+  if (reason === 'install') chrome.tabs.create({ url: WELCOME });
+});
+chrome.contextMenus.onClicked.addListener(i => (i.menuItemId === 'help' ? openPage(WELCOME) : library()));
+
+// A reload wipes the page. If Sharh was open there, bring it back (Chrome allows this on the same site, or with permission).
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  if (!info.status) return;
+  const open = await change(s => s.open.includes(tabId)); if (!open) return;
+  if (info.status === 'complete') { inject(tabId, true).catch(() => {}); return; }
+  // Hide private details as early as Chrome allows, before the rest of Sharh comes back.
+  const settings = await Sharh.settings(); if (!settings.guard.on) return;
+  const target = { tabId };
+  chrome.scripting.executeScript({ target, files: ['guard.js'], injectImmediately: true })
+    .then(() => chrome.scripting.executeScript({ target, injectImmediately: true, args: [settings], func: s => globalThis.SharhGuard.set(s) })).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener(tabId => change(s => {
+  s.open = s.open.filter(x => x !== tabId);
+  for (const k in s.tabs) if (s.tabs[k] === tabId) delete s.tabs[k];
+  if (s.stage === tabId) s.stage = null;
+}));
+
+/* ---- opening and presenting a project ---- */
+async function openItem(s, it, windowId, active) {
+  if (it.type !== 'page') {
+    const url = `${STAGE}?p=${it.projectId}#${it.id}`;
+    const have = s.stage && await alive(s.stage);
+    if (have) { await chrome.tabs.update(s.stage, { url, ...(active && { active: true }) }); return s.stage; }
+    s.stage = (await chrome.tabs.create({ url, active, windowId })).id;
+    return s.stage;
+  }
+  const had = s.tabs[it.id] && await alive(s.tabs[it.id]);
+  if (had && had.url && Sharh.keyOf(had.url) === Store.marksKey(it)) { if (active) await front(had.id); inject(had.id, true).catch(() => {}); return had.id; }
+  const tab = await chrome.tabs.create({ url: it.url, active, windowId });
+  s.tabs[it.id] = tab.id; s.open.push(tab.id); s.fresh[tab.id] = it.id;
+  return tab.id;
+}
+async function startRun(projectId, windowId, present) {
+  const items = await Store.items(projectId); if (!items.length) return;
+  await change(async s => {
+    const order = [];
+    s.run = null;
+    for (const it of items) if (it.type === 'page' || !order.some(o => o.stage)) order.push({ id: it.id, tab: await openItem(s, it, windowId, false), stage: it.type !== 'page' });
+      else order.push({ id: it.id, tab: s.stage, stage: true });
+    if (present) s.run = { projectId, order, at: 0 };
+    else await front(order[0].tab);
+  });
+  if (present) goTo(0, 1);
+}
+async function goTo(at, dir) {
+  const now = await change(s => { if (!s.run?.order[at]) return null; s.run.at = at; s.run.dir = dir; return s.run.order[at]; });
+  if (!now) return;
+  if (!await alive(now.tab)) { goTo(at + dir, dir); return; }
+  await front(now.tab);
+  if (!now.stage) await inject(now.tab, true).catch(() => {});
+  tell(now.tab, { type: 'enter', dir, item: now.id });
+}
+
+/* ---- the notes window, on the second screen when there is one ---- */
+async function openNotes(from) {
+  const id = await change(s => { s.last = from; return s.notes; });
+  if (id && await chrome.windows.update(id, { focused: true }).catch(() => null)) { tell(from, { type: 'remote', cmd: 'state' }); return; }
+  const win = await chrome.windows.get((await chrome.tabs.get(from)).windowId), mid = { x: win.left + win.width / 2, y: win.top + win.height / 2 };
+  const screens = await chrome.system.display.getInfo(), on = d => mid.x >= d.bounds.left && mid.x < d.bounds.left + d.bounds.width && mid.y >= d.bounds.top && mid.y < d.bounds.top + d.bounds.height;
+  const other = screens.find(d => !on(d)), here = screens.find(on) || screens[0], { notesAt } = await chrome.storage.local.get('notesAt');
+  const base = { url: NOTES, type: 'popup' }, a = (other || here).workArea, width = Math.min(other ? 620 : 420, a.width), height = Math.min(other ? 860 : 640, a.height);
+  const spot = { width, height, left: Math.round(a.left + a.width - width - (other ? (a.width - width) / 2 : 0)), top: Math.round(a.top + (a.height - height) / 2) };
+  const fits = notesAt && screens.some(d => notesAt.left >= d.bounds.left - 20 && notesAt.left < d.bounds.left + d.bounds.width - 100 && notesAt.top >= d.bounds.top - 20 && notesAt.top < d.bounds.top + d.bounds.height - 100 && (!other || d.id !== here.id));
+  const made = await chrome.windows.create({ ...base, ...(fits ? notesAt : spot) }).catch(() => chrome.windows.create({ ...base, width: 420, height: 640 }));
+  await change(s => { s.notes = made.id; });
+}
+chrome.windows.onRemoved.addListener(id => change(s => { if (s.notes === id) s.notes = null; }));
+chrome.windows.onBoundsChanged.addListener(async w => { if (w.type === 'popup' && await change(s => s.notes === w.id)) chrome.storage.local.set({ notesAt: { left: w.left, top: w.top, width: w.width, height: w.height } }); });
+
+/* ---- requests from the overlay and Sharh's own pages ---- */
+const name = p => p.name || Sharh.t('untitled');
+const pageIn = async (projectId, key) => (await Store.items(projectId)).find(i => i.type === 'page' && Store.marksKey(i) === key);
+const DO = {
+  async badge(m, tab) {
+    if (!tab) return;
+    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#ffd92e' }); chrome.action.setBadgeTextColor({ tabId: tab.id, color: '#17181c' });
+    chrome.action.setBadgeText({ tabId: tab.id, text: m.text });
+  },
+  hello: (m, tab) => change(async s => {
+    const it = s.fresh[tab.id] && await Store.item(s.fresh[tab.id]); delete s.fresh[tab.id];
+    if (it && (it.bare || Store.marksKey(it) !== m.key)) {   // a link that redirects: remember where it leads, and its real title
+      await Store.put({ ...it, real: m.url, bare: false, title: it.bare ? m.title || it.title : it.title }); announce({ type: 'library-changed' });
+    }
+    if (!s.open.includes(tab.id)) s.open.push(tab.id);
+    const mine = s.run?.order.findIndex(o => o.tab === tab.id) ?? -1;
+    return mine < 0 ? { run: false } : { run: true, dir: s.run.at === mine ? s.run.dir : 1 };
+  }),
+  // The Stage tab holds several items, so it also asks which one is up.
+  'hello-stage': (m, tab) => change(s => { s.stage = tab.id; const now = s.run?.order[s.run.at]; return now?.tab === tab.id ? { run: true, dir: s.run.dir, item: now.id } : { run: !!s.run?.order.some(o => o.tab === tab.id) }; }),
+  watch: m => change(s => { if (!s.open.includes(m.tab)) s.open.push(m.tab); }).then(() => inject(m.tab, true)).catch(() => {}),
+  bye: (m, tab) => change(s => { s.open = s.open.filter(x => x !== tab.id); }),
+  arm: (m, tab) => change(s => { s.armed = tab.id; }),
+  async projects(m) {
+    const all = await Store.projects(), items = await Store.allItems();
+    return all.map(p => ({ id: p.id, name: p.name, has: items.some(i => i.projectId === p.id && i.type === 'page' && Store.marksKey(i) === m.key) }));
+  },
+  async save(m, tab) {
+    const p = (m.projectId && await Store.project(m.projectId)) || await Store.addProject(m.name.slice(0, 80));
+    const key = Sharh.keyOf(m.url), old = await pageIn(p.id, key), shot = await capture(tab.windowId, 560).catch(() => null);
+    const it = { ...(old || {}), type: 'page', url: m.url, title: m.title, ...(shot && { thumb: shot.blob }) };
+    const made = old ? (await Store.put(it), it) : await Store.add(p.id, it);
+    await change(s => { s.tabs[made.id] = tab.id; });
+    await useProject(p.id); announce({ type: 'library-changed' });
+    return { name: name(p) };
+  },
+  async unsave(m) { const p = await Store.project(m.projectId), it = await pageIn(m.projectId, m.key); if (it) await Store.remove(it); announce({ type: 'library-changed' }); return { name: name(p) }; },
+  async shot(m, tab) {
+    const p = await currentProject(), { blob } = await capture(tab.windowId);
+    await Store.add(p.id, { type: 'image', blob, title: m.title, url: m.url }); announce({ type: 'library-changed' });
+    return { name: name(p) };
+  },
+  async grab(m, tab) { if (!(await chrome.tabs.get(tab.id)).active) throw new Error('The page is not in front'); return { url: (await capture(tab.windowId)).url }; },
+  async x(m) { const p = await currentProject(); await Store.addLink(p.id, `https://x.com/${m.title.slice(1)}/status/${m.xid}`); announce({ type: 'library-changed' }); return { name: name(p) }; },
+  pdf: (m, tab) => picture(tab),
+  library: () => library(),
+  notes: (m, tab) => openNotes(tab.id),
+  open: (m, tab) => change(async s => { s.run = null; const it = await Store.item(m.id); if (it) await openItem(s, it, tab.windowId, true); }),
+  run: (m, tab) => startRun(m.projectId, tab.windowId, m.present),
+  async 'run-step'(m, tab) {
+    const at = await change(s => { const o = s.run?.order, cur = o?.[s.run.at]; return cur && cur.tab === tab.id ? s.run.at + m.dir : null; });
+    if (at !== null) goTo(at, m.dir);
+  },
+  async 'run-stop'() { const run = await change(s => { const r = s.run; s.run = null; return r; }); for (const id of new Set(run?.order.map(o => o.tab))) tell(id, { type: 'leave' }); },
+  state: (m, tab) => change(s => { if (tab && (m.presenting || !s.last)) s.last = tab.id; }),
+  remote: async m => tell(m.tab, m),
+  last: () => change(s => s.last),
+};
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m.to || !DO[m.type]) return;
+  (async () => DO[m.type](m, sender.tab))().then(v => reply(v ?? { ok: true }), e => reply({ error: /permission|activeTab/i.test(e.message) ? 'permission' : e.message }));
+  return true;
+});

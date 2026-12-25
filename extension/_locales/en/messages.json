@@ -1,0 +1,14 @@
+{
+  "name": {
+    "message": "Sharh: explain any page on video"
+  },
+  "short": {
+    "message": "Sharh"
+  },
+  "desc": {
+    "message": "Highlight, focus, blur, zoom and reveal parts of any web page, step by step, while you record your screen. By Hossamudin Hassan."
+  },
+  "openLib": {
+    "message": "Open the Library"
+  }
+}
