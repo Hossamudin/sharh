@@ -144,7 +144,7 @@
   .sheet label.s span,.sheet p{color:var(--mute);font-variant-numeric:tabular-nums}
   .sheet p{margin:0;font-size:12px}
   .sheet label.k{display:flex;align-items:center;gap:9px;cursor:pointer}
-  .sheet label.k input{width:16px;height:16px;margin:0;accent-color:var(--mark)}
+  .sheet label.k input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--mark)}
   .sheet label.k input[type=color]{width:26px;height:22px;padding:0;border:0;background:none;margin-inline-start:auto}
   .sheet hr{border:0;border-top:1px solid var(--line);margin:0 -16px;width:auto}
   .sheet h3{margin:0;font-size:13px;font-weight:600}
@@ -298,13 +298,58 @@
     h('button', { type: 'button', class: 'do', onclick: () => askAi() }, word('aiCopy')), h('hr'), answerIn, h('button', { type: 'button', class: 'do main', onclick: () => useAnswer() }, word('aiAdd')),
     say(h('p'), e => { e.textContent = T('aiPriv'); }));
 
-  const guardSet = fn => { fn(settings.guard); saveSettings(); SharhGuard.set(settings); ui(); };
-  const guardChecks = ['on', 'email', 'phone', 'card', 'secret'].map(k => { const input = h('input', { type: 'checkbox', onchange: () => guardSet(g => { g[k] = input.checked; }) }), el = h('label', { class: 'k' }, input, word(k === 'on' ? 'guardOn' : 'g_' + k)); el.sync = () => { input.checked = settings.guard[k]; input.disabled = k !== 'on' && !settings.guard.on; }; return el; });
+  // On a site you chose to always hide, turning it off lasts only until Sharh closes there.
+  let brain = null, shown = false;
+  const siteHere = /^https?:$/.test(location.protocol) ? location.hostname : '', always = () => !!siteHere && settings.guard.sites.includes(siteHere);
+  const hiding = () => (always() ? !shown : settings.guard.on);
+  const applyGuard = () => { if (!stageKey) SharhGuard.set(Sharh.hiding(settings, brain, hiding())); };
+  const guardSet = fn => { fn(settings.guard); saveSettings(); applyGuard(); ui(); };
+  const guardTurn = v => guardSet(g => { if (always()) shown = !v; else g.on = v; });
+  const guardChecks = ['on', 'email', 'phone', 'card', 'secret', 'person'].map(k => { const input = h('input', { type: 'checkbox', onchange: () => (k === 'on' ? guardTurn(input.checked) : guardSet(g => { g[k] = input.checked; })) }), el = h('label', { class: 'k' }, input, word(k === 'on' ? 'guardOn' : 'g_' + k)); el.sync = () => { input.checked = k === 'on' ? hiding() : settings.guard[k]; input.disabled = k !== 'on' && !hiding(); }; return el; });
   let guardT;
-  const guardWords = say(h('textarea', { dir: 'auto', spellcheck: false, maxLength: 4000, oninput: () => { clearTimeout(guardT); guardT = setTimeout(() => guardSet(g => { g.words = guardWords.value; }), 250); } }), e => { e.placeholder = T('guardWords'); e.setAttribute('aria-label', T('guardWords')); });
+  const guardBox = key => say(h('textarea', { dir: 'auto', spellcheck: false, maxLength: 4000, oninput: e => { const v = e.target.value; clearTimeout(guardT); guardT = setTimeout(() => guardSet(g => { g[key] = v; }), 250); } }), e => { const t = T(key === 'words' ? 'guardWords' : 'guardAllow'); e.placeholder = t; e.setAttribute('aria-label', t); });
+  const guardWords = guardBox('words'), guardAllow = guardBox('allow'), allowEl = h('div', { style: 'display:grid;gap:6px' }, say(h('p'), e => { e.textContent = T('guardAllow'); }), guardAllow);
+  const siteIn = h('input', { type: 'checkbox', onchange: async () => {
+    const on = siteIn.checked, got = await send({ type: 'site', host: siteHere, on });
+    if (!got || got.no || got.error) { toast(T('siteNo', siteHere)); ui(); return; }
+    settings.guard.sites = settings.guard.sites.filter(x => x !== siteHere).concat(on ? siteHere : []); SharhGuard.always = on; shown = false; applyGuard(); ui(); toast(T(on ? 'siteOn' : 'siteOff', siteHere));
+  } });
+  const siteEl = h('label', { class: 'k' }, siteIn, say(h('span', { dir: 'auto' }), e => { e.textContent = T('guardSite', siteHere); }));
+  // The optional AI: nothing is downloaded until the button is pressed.
+  const brainCheck = (key, name) => { const input = h('input', { type: 'checkbox', onchange: () => guardSet(g => { g[key] = input.checked; }) }), el = h('label', { class: 'k' }, input, word(name)); el.sync = () => { input.checked = settings.guard[key]; input.disabled = !hiding() || (key === 'strict' && !settings.guard.ai); }; return el; };
+  const brainUse = brainCheck('ai', 'brainUse'), brainStrict = brainCheck('strict', 'brainStrict'), brainSay = h('p', { role: 'status' });
+  const brainGet = h('button', { type: 'button', class: 'do', onclick: () => { brain = { state: 'loading', part: 0 }; ui(); send({ type: 'ai-get' }); } }, word('brainGet'));
+  const brainStop = h('button', { type: 'button', class: 'do', onclick: () => { brain = null; ui(); send({ type: 'ai-stop' }); } }, word('brainStop'));
+  const brainDrop = h('button', { type: 'button', class: 'line', onclick: () => { if (!brainSure) { brainSure = true; ui(); setTimeout(() => { brainSure = false; ui(); }, 4000); return; } brainSure = false; brain = null; applyGuard(); ui(); send({ type: 'ai-drop' }); } }, icon('trash'), h('span'));
+  let brainSure = false;
+  function drawBrain() {
+    brainDrop.lastChild.textContent = T(brainSure ? 'brainSure' : 'brainDrop');
+    const st = brain?.state, have = st === 'ready', busy = st === 'loading';
+    brainGet.hidden = have || busy; brainStop.hidden = !busy; brainUse.hidden = brainStrict.hidden = brainDrop.hidden = !have; brainUse.sync(); brainStrict.sync();
+    brainSay.textContent = busy ? (brain.part >= 0.995 ? T('brainSet') : T('brainLoad', Math.floor((brain.part || 0) * 100)))
+      : have ? (settings.guard.ai && hiding() && SharhGuard.waiting ? T('brainWait', SharhGuard.waiting) : brain.kind === 'cpu' ? T('brainSlow') : '') : brain?.why ? T(['old', 'net', 'bad', 'space'].includes(brain.why) ? 'brain_' + brain.why : 'brain_other') : T('brainWhat');
+    brainSay.hidden = !brainSay.textContent;
+  }
   const guardNow = h('p', { role: 'status', style: 'color:var(--text)' });
-  const guardEl = h('div', { class: 'ui pop sheet' }, h('h3', {}, word('guard')), guardChecks[0], h('hr'), ...guardChecks.slice(1), guardWords, guardNow, say(h('p'), e => { e.textContent = T('guardHint'); }));
-  const guardFlip = () => { guardSet(g => { g.on = !g.on; }); toast(T(settings.guard.on ? 'guardYes' : 'guardNo')); };
+  const guardEl = h('div', { class: 'ui pop sheet' }, h('h3', {}, word('guard')), guardChecks[0], h('hr'), ...guardChecks.slice(1), guardNow, h('hr'), h('h3', {}, word('brain')), brainUse, brainStrict, brainSay, brainGet, brainStop, brainDrop,
+    h('hr'), guardWords, say(h('p'), e => { e.textContent = T('guardPick'); }), allowEl, ...(siteHere ? [h('hr'), siteEl] : []), h('hr'), say(h('p'), e => { e.textContent = T('guardHint'); }));
+  const guardFlip = () => { guardTurn(!hiding()); toast(T(hiding() ? 'guardYes' : 'guardNo')); };
+  // Shift + X: the selected words, or the one under the pointer, are hidden everywhere. On something covered, they show again, but never while presenting.
+  function guardWord() {
+    const chosen = getSelection(), at = chosen.isCollapsed ? lastPointer.in && nearText(lastPointer.x, lastPointer.y) : { node: chosen.anchorNode, off: Math.min(chosen.anchorOffset, chosen.focusNode === chosen.anchorNode ? chosen.focusOffset : 1e9) };
+    let text = chosen.toString().trim(); const covered = at?.node?.nodeType === 3 ? SharhGuard.at(at.node, at.off + (text ? 1 : 0)) : '';
+    if (covered && !presenting && (!text || covered.includes(text) || text.includes(covered))) {
+      const was = { words: settings.guard.words, allow: settings.guard.allow }, w = covered.trim(), same = x => x.trim().toLowerCase() === w.toLowerCase();
+      guardSet(g => { if (g.words.split('\n').some(same)) g.words = g.words.split('\n').filter(x => !same(x)).join('\n'); else g.allow = [...g.allow.split('\n').filter(Boolean), w].join('\n'); });
+      chosen.empty(); toast(T('wordShown', w.length > 40 ? w.slice(0, 40) + '…' : w), T('undo'), () => guardSet(g => Object.assign(g, was))); return;
+    }
+    if (!text && at) { const s = at.node.data, on = i => i >= 0 && i < s.length && /[\p{L}\p{M}\p{N}@._+-]/u.test(s[i]); let a = at.off, b = at.off; while (on(a - 1)) a--; while (on(b)) b++; text = s.slice(a, b).replace(/^[._+-]+|[._+-]+$/g, ''); }
+    const list = text.split(/\s*\n\s*/).map(x => x.trim()).filter(x => x.length > 1 && x.length < 121).slice(0, 20);
+    if (!list.length) { toast(T('wordNone')); return; }
+    const was = settings.guard.words, wasOn = hiding(); if (!wasOn) { if (always()) shown = false; else settings.guard.on = true; }
+    guardSet(g => { g.words = [...new Set([...g.words.split('\n').filter(Boolean), ...list])].join('\n'); g.allow = g.allow.split('\n').filter(x => !list.includes(x.trim())).join('\n'); });
+    chosen.empty(); toast(T('wordHid'), T('undo'), () => { guardSet(g => { g.words = was; }); if (!wasOn) guardTurn(false); });
+  }
 
   const miniDots = [0, 1, 2, 3, 4].map(i => noTip(dotBtn('c' + i, () => palette()[i], () => recolor(palette()[i]))));
   const wordsBtn = btn('t', 'editText', () => { const m = marks.find(k => k.id === sel); if (m) rewrite(m); }, icon('text'));
@@ -332,7 +377,7 @@
   const toast = (msg, label, fn) => {
     if (presenting || bare) return;
     toastEl.replaceChildren(h('span', {}, msg)); toastEl.classList.add('on');
-    if (label) toastEl.append(h('button', { type: 'button', onclick: () => { toastEl.classList.remove('on'); fn(); } }, label));
+    if (label) toastEl.append(h('button', { type: 'button', onclick: e => { toastEl.classList.remove('on'); e.currentTarget.blur(); fn(); } }, label));
     clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), label ? 8000 : Math.max(2600, msg.length * 55));
   };
 
@@ -359,9 +404,9 @@
     undoBtn.disabled = !history.length; redoBtn.disabled = !future.length;
     clearBtn.disabled = wipeBtn.disabled = picsBtn.disabled = !marks.length;
     saveBtn.hidden = aiBtn.hidden = !!stageKey; aiBtn.setAttribute('aria-pressed', pop === 'ai');
-    guardBtn.hidden = !!stageKey; guardBtn.setAttribute('aria-pressed', pop === 'guard'); guardBtn.style.color = settings.guard.on && pop !== 'guard' ? 'var(--mark)' : '';
-    guardChecks.forEach(c => c.sync()); if (topRoot.activeElement !== guardWords) guardWords.value = settings.guard.words; guardWords.disabled = !settings.guard.on;
-    guardNow.hidden = !settings.guard.on; guardNow.textContent = T('guardNow', SharhGuard.count());
+    guardBtn.hidden = !!stageKey; guardBtn.setAttribute('aria-pressed', pop === 'guard'); guardBtn.style.color = hiding() && pop !== 'guard' ? 'var(--mark)' : '';
+    guardChecks.forEach(c => c.sync()); for (const [box, k] of [[guardWords, 'words'], [guardAllow, 'allow']]) { if (topRoot.activeElement !== box) box.value = settings.guard[k]; box.disabled = !hiding(); } if (topRoot.activeElement !== guardAllow) allowEl.hidden = !settings.guard.allow; siteIn.checked = always(); drawBrain();
+    guardNow.hidden = !hiding(); guardNow.textContent = T('guardNow', SharhGuard.count());
     const chosen = tool === 'edit' && marks.find(m => m.id === sel);
     miniEl.hidden = !(vis && chosen && !drag);
     if (chosen) { wordsBtn.hidden = chosen.type !== 'text'; miniDots.forEach((b, i) => { b.hidden = !SHAPES.has(chosen.type) && chosen.type !== 'highlight'; b.paint(); b.setAttribute('aria-pressed', palette()[i] === chosen.color); }); }
@@ -420,9 +465,10 @@
   async function load(end = false) {
     const seq = ++loadSeq;
     pageKey = currentKey();
-    const got = (await store?.get([pageKey, 'settings'])) || {};
+    const got = (await store?.get([pageKey, 'settings', 'ai'])) || {};
     if (seq !== loadSeq) return;
     if (got.settings) settings = Sharh.merge(got.settings);
+    brain = got.ai || null;
     for (const r of rt.values()) r.dom?.remove();
     rt.clear(); sel = over = null;
     const stored = got[pageKey]?.marks || [];
@@ -433,7 +479,7 @@
     for (const m of marks) rtOf(m).still = true;
     cursor = presenting && end ? marks.length : 0;
     if (presenting && end) syncPresent(cursor, cursor);
-    if (open && !stageKey) SharhGuard.set(settings);
+    if (open) applyGuard();
     relayer(); speak(); badge();
   }
   let histKey = null;
@@ -1184,7 +1230,7 @@
       lastCheck = now;
       if (store && !chrome.runtime?.id) { store = null; api.toggle(); return; }   // Sharh was updated under us: leave the page clean
       if (!topHost.isConnected) mount();
-      if (pop === 'guard') guardNow.textContent = T('guardNow', SharhGuard.count());
+      if (pop === 'guard') { guardNow.textContent = T('guardNow', SharhGuard.count()); drawBrain(); }
       if (currentKey() !== pageKey) load();           // single-page apps change URL without reloading
     }
     if (cam.to) {
@@ -1236,6 +1282,7 @@
   function setLive(on) { live = on; if (!on) cur.inkEnd(); else toast(T('inkOn')); hover = null; ui(); }
   function openPop(id) {
     pop = pop === id ? null : id; ui();
+    if (pop === 'guard') send({ type: 'ai-check' });
     if (pop === 'save') { xBtn.hidden = !Sharh.xPost(location.href); projects = []; drawProjects(); send({ type: 'projects', key: pageKey }).then(p => { projects = p || []; drawProjects(); }); }
   }
   function drawProjects() {
@@ -1271,7 +1318,7 @@
       if (code === 'KeyC') { eat(); setLook(LOOKS[(LOOKS.indexOf(settings.look) + 1) % LOOKS.length]); return; }
       if (code === 'KeyD') { eat(); setLive(!live); return; }
       if (code === 'KeyG') { eat(); grab(); return; }
-      if (code === 'KeyX' && !stageKey) { eat(); if (!settings.guard.on) guardFlip(); return; }   // on camera it can only be switched on
+      if (code === 'KeyX' && !stageKey) { eat(); if (e.shiftKey) guardWord(); else if (!hiding()) guardFlip(); return; }   // on camera it can only be switched on
       if (code === 'Escape' && live) { eat(); setLive(false); return; }
       if (code === 'Escape' && view.free) { eat(); zoomOut(); return; }
       if (['ArrowRight', 'ArrowDown', 'PageDown', 'Enter'].includes(code) || (code === 'Space' && !e.shiftKey)) { eat(); if (!e.repeat) next(); }
@@ -1308,7 +1355,7 @@
     else if (code === 'KeyM') { eat(); if (!barHidden) toast(T('hidden')); barHidden = !barHidden; ui(); }
     else if (code === 'KeyC') { eat(); openPop('cursor'); }
     else if (code === 'KeyL' && !stageKey) { eat(); openPop('save'); }
-    else if (code === 'KeyX' && !stageKey) { eat(); guardFlip(); }
+    else if (code === 'KeyX' && !stageKey) { eat(); if (e.shiftKey) guardWord(); else guardFlip(); }
     else if (code === 'KeyI' && !stageKey) { eat(); openPop('ai'); }
     else if (code === 'KeyN') { eat(); send({ type: 'notes' }); }
     else if (code === 'KeyG') { eat(); grab(); }
@@ -1340,7 +1387,7 @@
   // Clicking an embedded player moves keyboard focus into it; take it back so the arrow keys still step.
   const onBlur = () => setTimeout(() => { if (open && presenting && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 250);
   const barSize = new ResizeObserver(() => { if (bar.offsetHeight) topHost.style.setProperty('--bar', bar.offsetHeight + 'px'); }); barSize.observe(bar);   // panels stay clear of a toolbar that wraps
-  const onStore = c => { const g = c.settings?.newValue && Sharh.merge(c.settings.newValue).guard; if (g && open && !stageKey && JSON.stringify(g) !== JSON.stringify(settings.guard)) { settings.guard = g; SharhGuard.set(settings); ui(); } };   // changed in another tab
+  const onStore = c => { if (c.ai && open && !stageKey) { brain = c.ai.newValue || null; applyGuard(); ui(); } const g = c.settings?.newValue && Sharh.merge(c.settings.newValue).guard; if (g && open && !stageKey && JSON.stringify(g) !== JSON.stringify(settings.guard)) { settings.guard = g; applyGuard(); ui(); } };   // changed in another tab
   const onFs = () => { if (open) mount(); };
 
   /* -------------------------------------------------------- pictures and saving */
@@ -1395,7 +1442,7 @@
 
   /* ---------------------------------------------------------- steps from any AI */
   async function askAi() {
-    const page = SharhGuard.redact(document.body.innerText).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(), text = Sharh.brief({ title: SharhGuard.redact(document.title), url: location.origin + location.pathname, goal: goalIn.value.trim(), page });
+    const page = SharhGuard.clean(document.body.innerText).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(), text = Sharh.brief({ title: SharhGuard.clean(document.title), url: location.origin + location.pathname, goal: goalIn.value.trim(), page });
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; }
     catch { const t = h('textarea', { value: text, style: 'position:fixed;opacity:0' }); topRoot.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* blocked */ } t.remove(); }
@@ -1507,7 +1554,7 @@
     toggle() {
       if (open) {
         if (presenting) stopPresent();
-        finishText(true); pop = null; live = false; open = false; cur.stop(); SharhGuard.stop(); if (!stageKey) send({ type: 'bye' });
+        finishText(true); pop = null; live = false; open = false; cur.stop(); shown = false; if (SharhGuard.always) applyGuard(); else SharhGuard.stop(); if (!stageKey) send({ type: 'bye' });
         setCam({ s: 1, x: 0, y: 0 }, true);
         inkHost.remove(); topHost.remove();
         for (const [t, f, c] of events) window.removeEventListener(t, f, c);

@@ -3,7 +3,7 @@
 ## What only you can do
 1. Go to https://chrome.google.com/webstore/devconsole, sign in, turn on 2-Step Verification, and pay the one-time registration fee. The developer email cannot be changed later, so choose it carefully. Egypt, the UAE and Saudi Arabia are supported.
 2. The privacy policy is `docs/privacy.html`. Its address is https://hossamudin.github.io/sharh/privacy.html.
-3. Click **New item** and upload `sharh-2.1.0.zip`.
+3. Click **New item** and upload `sharh-2.2.0.zip`.
 4. Paste the texts below, upload the images from this folder, and submit. Google says review usually takes a few days and can take a few weeks.
 
 Tip: choose **Unlisted** first. Only people with your link can install it, it goes through the same review, and you can switch to Public later.
@@ -26,7 +26,7 @@ ON ANY PAGE
 • Move, resize, recolour or remove any mark, with undo and redo
 
 HIDE PRIVATE DETAILS
-Press X to cover emails, phone numbers, card numbers, passwords and API keys, plus any words you list. It keeps working while the page changes and while you type, so it helps with live videos too. It cannot read text inside pictures or videos and it can miss things, so always check your recording before you publish.
+Press X to cover emails, phone numbers, card numbers, passwords and API keys, plus names and addresses the page labels, and any words you choose. Pick sites where hiding is always on. An optional AI, downloaded once and run on your computer, finds names inside sentences in Arabic and English. Hiding keeps working while the page changes and while you type, so it helps with live videos too. It cannot read text inside pictures or videos and it can miss things, so always check your recording before you publish.
 
 A CURSOR FOR EVERY MOMENT
 Faded, big arrow, hand, halo, laser, spotlight or reading line. Change the size, opacity and colour, and switch with one key while recording.
@@ -57,7 +57,7 @@ Sharh does not record video. Use it with OBS, Loom or any screen recorder. It is
 • انقل أي علامة أو غيّر حجمها ولونها أو احذفها، مع تراجع وإعادة
 
 إخفاء البيانات الخاصة
-اضغط X لتغطية الإيميلات وأرقام الهاتف والبطاقات وكلمات السر ومفاتيح API، وأي كلمات تضيفها. ويستمر أثناء تغيّر الصفحة وأثناء الكتابة، فيفيدك في البث المباشر أيضًا. لا يقرأ النص داخل الصور أو الفيديو وقد يفوته شيء، فراجع التسجيل دائمًا قبل النشر.
+اضغط X لتغطية الإيميلات وأرقام الهاتف والبطاقات وكلمات السر ومفاتيح API، والأسماء والعناوين التي لها عنوان واضح في الصفحة، وأي كلمات تختارها. وحدد مواقع يعمل فيها الإخفاء دائمًا. وذكاء اصطناعي اختياري، يُحمّل مرة واحدة ويعمل على جهازك، يجد الأسماء داخل الجمل بالعربية والإنجليزية. ويستمر الإخفاء أثناء تغيّر الصفحة وأثناء الكتابة، فيفيدك في البث المباشر أيضًا. لا يقرأ النص داخل الصور أو الفيديو وقد يفوته شيء، فراجع التسجيل دائمًا قبل النشر.
 
 مؤشر لكل لحظة
 شفاف، سهم كبير، يد، هالة، ليزر، كشاف، أو سطر القراءة. غيّر الحجم ودرجة الظهور واللون، وبدّل بينها بزر واحد أثناء التسجيل.
@@ -87,9 +87,10 @@ Sharh does not record video. Use it with OBS, Loom or any screen recorder. It is
 | unlimitedStorage | Projects can hold the user's own images and video clips, which are larger than the default limit. |
 | contextMenus | Adds "Open the Library" and "How to use Sharh" to the extension icon's menu. |
 | system.display | Opens the private notes window on the second monitor, so it stays out of the recording. |
-| Host permission (optional) | Requested only when the user reopens pages saved in a project, and only for those sites, so their marks can be shown again. Not requested at install. |
+| offscreen | Runs the optional on-device AI model in a hidden extension page, so it stays loaded while the user's page changes. Used only if the user downloads the model. |
+| Host permission (optional) | Requested only when the user reopens pages saved in a project, so their marks can be shown again, or turns on "Always hide" for a site, so private details are covered as it opens. Only for those sites. Not requested at install. |
 
-**Remote code:** No. X posts are shown in an iframe from platform.twitter.com, which has no access to the extension.
+**Remote code:** No. All JavaScript and WebAssembly is in the package (`ai/`). If the user presses "Download the AI", the extension downloads a model's weights and vocabulary from huggingface.co. These are data, at a fixed version, checked against a SHA-256 value in the package, and are not run as code. X posts are shown in an iframe from platform.twitter.com, which has no access to the extension.
 
 **Data usage:** Nothing is collected or sent to the developer. When the user turns on hiding of private details, the page's text is checked on the device to decide what to cover, and nothing found is saved. Read each checkbox and answer for yourself. Page addresses and highlighted text are kept only on the user's device.
 

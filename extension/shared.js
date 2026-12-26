@@ -4,7 +4,7 @@ globalThis.Sharh ??= (() => {
   const LOOKS = ['normal', 'faded', 'arrow', 'hand', 'halo', 'laser', 'spot', 'line'];
   const DEFAULTS = {
     lang: null, color: COLORS[0], custom: '#b478ff', blur: 9, dim: 35, thick: 100, label: 100, top: false, anim: 'smooth',
-    sign: '', guard: { on: false, email: true, phone: true, card: true, secret: true, words: '' }, look: 'normal', clicks: true, smooth: true, idle: false,
+    sign: '', guard: { on: false, email: true, phone: true, card: true, secret: true, person: true, words: '', allow: '', sites: [], ai: true, strict: false }, look: 'normal', clicks: true, smooth: true, idle: false,
     looks: {
       faded: { size: 100, alpha: 40, color: '#ffffff' },
       arrow: { size: 200, alpha: 100, color: '#ffffff' },
@@ -20,7 +20,7 @@ globalThis.Sharh ??= (() => {
     s.looks = structuredClone(DEFAULTS.looks);
     for (const k in s.looks) Object.assign(s.looks[k], got?.looks?.[k]);
     if (!LOOKS.includes(s.look)) s.look = 'normal';
-    s.guard = { ...DEFAULTS.guard, ...got?.guard };
+    s.guard = { ...DEFAULTS.guard, ...got?.guard }; if (!Array.isArray(s.guard.sites)) s.guard.sites = [];
     s.sign = String(s.sign || '').slice(0, 40);
     return s;
   };
@@ -54,7 +54,18 @@ globalThis.Sharh ??= (() => {
     madeBy: ['Made by Hossamudin Hassan', 'من إعداد حسام الدين حسن'],
     // hiding private details
     guard: ['Hide private details', 'إخفاء البيانات الخاصة'], guardOn: ['Find and hide them automatically', 'ابحث عنها وأخفها تلقائيًا'],
-    g_email: ['Emails', 'البريد الإلكتروني'], g_phone: ['Phone numbers', 'أرقام الهاتف'], g_card: ['Cards, bank and ID numbers', 'البطاقات والحسابات وأرقام الهوية'], g_secret: ['Passwords and API keys', 'كلمات السر ومفاتيح API'],
+    g_email: ['Emails', 'البريد الإلكتروني'], g_phone: ['Phone numbers', 'أرقام الهاتف'], g_card: ['Cards, bank and ID numbers', 'البطاقات والحسابات وأرقام الهوية'], g_secret: ['Passwords and API keys', 'كلمات السر ومفاتيح API'], g_person: ['Names, addresses and birthdays', 'الأسماء والعناوين وتواريخ الميلاد'],
+    guardSite: ['Always hide on {0}, from the moment it opens', 'أخفِ دائمًا في {0} من لحظة فتحه'], siteOn: ['{0} now opens with private details hidden', 'سيفتح {0} والبيانات الخاصة مخفية'], siteOff: ['{0} opens normally again', 'سيفتح {0} بشكل عادي'], siteNo: ['Chrome needs your permission for {0} to do that', 'يحتاج Chrome إلى إذنك في {0} لتفعيل ذلك'],
+    guardPick: ['To hide a word everywhere, select it or point at it and press Shift + X. Do the same on something covered by mistake to show it.', 'لإخفاء كلمة في كل مكان، حددها أو أشر إليها واضغط Shift + X. وافعل نفس الشيء مع كلمة غُطيت بالخطأ لإظهارها.'],
+    wordHid: ['Hidden everywhere', 'تم إخفاؤها في كل مكان'], wordShown: ['“{0}” will be shown', 'ستظهر «{0}»'], wordNone: ['Select a word, or point at one, then press Shift + X', 'حدد كلمة أو أشر إليها ثم اضغط Shift + X'],
+    guardAllow: ['Never hide these', 'لا تخفِ هذه أبدًا'],
+    // the optional AI
+    brain: ['Smart finding with AI', 'البحث الذكي بالذكاء الاصطناعي'], brainWhat: ['Finds names and addresses inside sentences, in Arabic and English. Downloads about 180 MB once from Hugging Face, then runs on this computer. Your pages are never sent.', 'يجد الأسماء والعناوين داخل الجمل بالعربية والإنجليزية. يُحمّل نحو 180 ميجابايت مرة واحدة من Hugging Face، ثم يعمل على جهازك. لا تُرسل صفحاتك أبدًا.'],
+    brainGet: ['Download the AI', 'حمّل الذكاء الاصطناعي'], brainStop: ['Cancel', 'إلغاء'], brainLoad: ['Downloading: {0}%', 'جارٍ التحميل: {0}%'], brainSet: ['Getting it ready…', 'جارٍ التجهيز…'], brainUse: ['Use the AI', 'استخدم الذكاء الاصطناعي'],
+    brainStrict: ['Cover new text until it is checked', 'غطِّ النص الجديد حتى يتم فحصه'], brainSlow: ['This computer has no graphics card Chrome can use, so names can take a few seconds to be covered. Turn on the option above to be safe.', 'لا يوجد في هذا الجهاز كارت شاشة يستطيع Chrome استخدامه، فقد يستغرق إخفاء الأسماء بضع ثوانٍ. فعّل الخيار السابق للأمان.'],
+    brainDrop: ['Remove the AI from this computer', 'احذف الذكاء الاصطناعي من الجهاز'], brainSure: ['Press again to remove it', 'اضغط مرة أخرى للحذف'], brainWait: ['Checking: {0}', 'قيد الفحص: {0}'],
+    brain_old: ['This needs Chrome 137 or later. Update Chrome and try again.', 'يحتاج Chrome 137 أو أحدث. حدّث Chrome وحاول مرة أخرى.'], brain_net: ['The download stopped. Check your connection and try again.', 'توقف التحميل. تأكد من الاتصال وحاول مرة أخرى.'],
+    brain_bad: ['The download arrived damaged, so it was not used. Try again.', 'وصل الملف تالفًا فلم يُستخدم. حاول مرة أخرى.'], brain_space: ['There is not enough free space for the download.', 'لا توجد مساحة كافية للتحميل.'], brain_other: ['The AI could not start on this computer. Everything else still works.', 'لم يعمل الذكاء الاصطناعي على هذا الجهاز. باقي المزايا تعمل كالمعتاد.'],
     guardWords: ['Always hide these too, one per line: a name, a client, an address', 'أخفِ هذه أيضًا، كل واحدة في سطر: اسم، عميل، عنوان'],
     guardNow: ['Hidden on this page now: {0}', 'المخفي في هذه الصفحة الآن: {0}'],
     guardHint: ['Keeps working while the page changes and while you type. It cannot see text inside pictures, videos or embedded frames, or cover the address bar and other apps. It can miss things, so watch your recording before you publish.', 'يستمر أثناء تغيّر الصفحة وأثناء الكتابة. لا يرى النص داخل الصور والفيديو والإطارات المضمّنة، ولا يغطي شريط العنوان أو البرامج الأخرى. قد يفوته شيء، فشاهد التسجيل قبل النشر.'],
@@ -205,6 +216,9 @@ ${page.slice(0, max)}`;
       end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
       return new Blob([...parts, ...index, end], { type: 'application/zip' });
     },
+    // What the hiding part needs to know here. The AI counts only once it is on this computer.
+    hiding(settings, ai, on = settings.guard.on) { const have = ai?.state === 'ready' && settings.guard.ai ? ai.kind : ''; return { guard: { ...settings.guard, on, ai: have, strict: !!have && settings.guard.strict } }; },
+    async guard(on) { const got = await chrome.storage.local.get(['settings', 'ai']); return api.hiding(merge(got.settings), got.ai, on); },
     async settings() { return merge((await chrome.storage.local.get('settings')).settings); },
   };
   return api;

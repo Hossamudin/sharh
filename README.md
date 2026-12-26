@@ -45,11 +45,23 @@ Made by [Hossamudin Hassan](https://www.youtube.com/@ePreneurs).
 The step count is on the Sharh icon, outside the page, so record only the page area.
 
 ## Hiding private details
-Press **X**. Sharh covers emails, phone numbers, card, bank and ID numbers, password boxes and API keys, plus any words you list, such as a client's name. It keeps covering new text as the page changes and as you type, so it also works live. Everything is found on your computer with fixed patterns and number checks. No AI, and nothing is sent.
+Press **X**. Sharh covers emails, phone numbers, card, bank and ID numbers, password boxes and API keys, in English and Arabic digits. It also covers names, addresses and birthdays where the page labels them, such as a "Name" column or "Address: …". It keeps covering new text as the page changes and as you type, so it also works live. Everything is found on your computer, and nothing is sent.
+
+- **Hide a word everywhere:** select it or point at it, then press **Shift + X**. Do the same on something covered by mistake to show it. While presenting, Shift + X only hides.
+- **Always hide on this site:** a site you choose opens with private details already covered, even before you open Sharh. Chrome asks you to allow that site.
+
+### Optional: smart finding with AI
+Names and addresses inside ordinary sentences need AI. Open the X panel and press **Download the AI**. It downloads about 180 MB once from Hugging Face, then works offline, on your computer. Pages are never sent. You can remove it from the same panel.
+
+- Turn on **Cover new text until it is checked** for live work. New text stays covered for the moment the AI needs to read it.
+- With a graphics card, a new line takes a few hundredths of a second. Without one, the first names can take a few seconds, and a very long page more than a minute.
+- It needs Chrome 137 or later. Everything else works without it.
+- The model is [decima-pii](https://huggingface.co/amyrmahdy/decima-pii) by amyrmahdy, under the Apache 2.0 licence.
 
 It cannot:
 - read text inside pictures, videos or embedded frames
 - cover the address bar, other tabs or other apps
+- find every name, with or without the AI
 - know that a word is private before it looks private. An email you type shows until you reach the @
 
 It can miss things. **Watch your recording before you publish it.** If a password or key was shown, change it.
@@ -84,4 +96,4 @@ No account, no server, no tracking. [Read the privacy policy](https://hossamudin
 ## Help build it
 See [CONTRIBUTING.md](CONTRIBUTING.md). `extension/` is the extension, `store/` has the images and texts for the Chrome Web Store, and `node scripts/package.mjs` builds the zip.
 
-The code is under the [MIT licence](LICENSE). The name, photo and icon are not: see [BRAND.md](BRAND.md).
+The code is under the [MIT licence](LICENSE). The AI engine in `extension/ai/` has [its own licences](extension/ai/LICENSES.txt). The name, photo and icon are not: see [BRAND.md](BRAND.md).

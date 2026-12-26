@@ -74,6 +74,7 @@ async function picture(tab) {                         // cannot be marked direct
 }
 chrome.commands.onCommand.addListener(c => { if (c === 'open-library') library(); });
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  syncSites(); aiCheck();                             // an update clears what was registered
   Sharh.pickLang(await Sharh.settings());
   await chrome.contextMenus.removeAll();
   chrome.contextMenus.create({ id: 'library', title: Sharh.t('openLib'), contexts: ['action'] });
@@ -88,7 +89,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   const open = await change(s => s.open.includes(tabId)); if (!open) return;
   if (info.status === 'complete') { inject(tabId, true).catch(() => {}); return; }
   // Hide private details as early as Chrome allows, before the rest of Sharh comes back.
-  const settings = await Sharh.settings(); if (!settings.guard.on) return;
+  const settings = await Sharh.guard(); if (!settings.guard.on) return;
   const target = { tabId };
   chrome.scripting.executeScript({ target, files: ['guard.js'], injectImmediately: true })
     .then(() => chrome.scripting.executeScript({ target, injectImmediately: true, args: [settings], func: s => globalThis.SharhGuard.set(s) })).catch(() => {});
@@ -98,6 +99,22 @@ chrome.tabs.onRemoved.addListener(tabId => change(s => {
   for (const k in s.tabs) if (s.tabs[k] === tabId) delete s.tabs[k];
   if (s.stage === tabId) s.stage = null;
 }));
+
+/* ---- sites where private details are always hidden, from the first moment ---- */
+async function syncSites() {
+  const { guard } = await Sharh.settings(), matches = [];
+  for (const h of guard.sites) if (/^[\w.-]+$/.test(h) && await chrome.permissions.contains({ origins: [`*://${h}/*`] })) matches.push(`*://${h}/*`);
+  await chrome.scripting.unregisterContentScripts({ ids: ['always'] }).catch(() => {});
+  if (matches.length) await chrome.scripting.registerContentScripts([{ id: 'always', matches, js: ['shared.js', 'guard.js', 'always.js'], runAt: 'document_start', persistAcrossSessions: true }]);
+}
+/* ---- the optional AI, in a hidden page of its own ---- */
+const aiPage = async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
+let opening = null;
+const wakeAi = () => (opening ??= (async () => { if (!await aiPage()) await chrome.offscreen.createDocument({ url: 'ai.html', reasons: ['WORKERS'], justification: 'Runs the optional AI that finds private details, on this computer.' }); })().finally(() => { opening = null; }));
+const aiState = async () => (await chrome.storage.local.get('ai')).ai || { state: 'none' };
+// A download that was cut off by closing Chrome must not look like it is still running.
+const aiCheck = async () => { const s = await aiState(); if (s.state === 'loading' && !await aiPage()) await chrome.storage.local.set({ ai: { state: 'none', why: 'net' } }); };
+chrome.runtime.onStartup.addListener(aiCheck);
 
 /* ---- opening and presenting a project ---- */
 async function openItem(s, it, windowId, active) {
@@ -208,6 +225,24 @@ const DO = {
   state: (m, tab) => change(s => { if (tab && (m.presenting || !s.last)) s.last = tab.id; }),
   remote: async m => tell(m.tab, m),
   last: () => change(s => s.last),
+  async site(m) {
+    // Chrome allows the question only straight after a click, so it comes before anything else.
+    if (m.on && !await chrome.permissions.request({ origins: [`*://${m.host}/*`] })) return { no: true };
+    const s = await Sharh.settings(); s.guard.sites = s.guard.sites.filter(h => h !== m.host); if (m.on) s.guard.sites.push(m.host);
+    await chrome.storage.local.set({ settings: s }); await syncSites();
+    return { on: m.on };
+  },
+  'ai-check': aiCheck,
+  async 'ai-wake'() { if ((await aiState()).state === 'ready') await wakeAi(); },
+  async 'ai-get'() {
+    if ((await aiState()).state === 'loading' && await aiPage()) return;
+    await chrome.storage.local.set({ ai: { state: 'loading', part: 0 } });
+    await wakeAi(); for (let i = 0; i < 20; i++) try { await chrome.runtime.sendMessage({ to: 'ai', op: 'get' }); return; } catch { await new Promise(r => setTimeout(r, 100)); }
+  },
+  async 'ai-stop'() { await chrome.runtime.sendMessage({ to: 'ai', op: 'cancel' }).catch(() => {}); await chrome.storage.local.set({ ai: { state: 'none' } }); },
+  async 'ai-drop'() { await chrome.storage.local.set({ ai: { state: 'none' } }); if (await aiPage()) await chrome.offscreen.closeDocument().catch(() => {}); await caches.delete('sharh-ai-1'); },
+  // News from the hidden page. It can come after a cancel, which wins.
+  async 'ai-state'({ type, ...m }, tab) { if (tab) return; if ((await aiState()).state !== 'loading') return; await chrome.storage.local.set({ ai: m.why === 'stopped' ? { state: 'none' } : m }); if (m.why && await aiPage()) await chrome.offscreen.closeDocument().catch(() => {}); },
 };
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.to || !DO[m.type]) return;
