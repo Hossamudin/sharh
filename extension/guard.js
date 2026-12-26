@@ -64,6 +64,8 @@ globalThis.SharhGuard ??= (() => {
     [new RegExp(`${START}(?:[Mm]y (?:full )?name is|MY NAME IS) (${EN_NAME})`, 'gu')],
     [new RegExp(`${START}(?:اسمي|إسمي) (?:هو )?([\\u0621-\\u065f]{2,}(?: (?!و|من |في |على |عند|أنا |انا )[\\u0621-\\u065f]{2,}){0,2})`, 'gu')],
   ];
+  // "From: Mona Salem <mona@…>". These words mean many things, so they only count when an email comes right after the name.
+  const BESIDE = [new RegExp(`${START}(?:from|to|cc|bcc|reply[- ]to|من|إلى|الى|نسخة إلى|الرد على)\\s*[:：]\\s*["“«]?(${EN_NAME}|${AR_NAME}|[\\p{L}\\p{M}'’-]+(?: [\\p{L}\\p{M}'’-]+){0,3})(?=[\\s"”»<(\\[|·•,،–—-]{0,6}[\\p{L}\\d._%+-]+@)`, 'giu'), (s, v) => isValue('name', v)];
   RULES.phone.push([new RegExp(`${START}(?:${LABELS.number})\\s*[:：]\\s*(\\+?[\\d(][\\d ().-]{4,24}\\d)`, 'giu')]);
   const KINDS = Object.keys(RULES);
   let mine = null, fine = null;                       // your own words, as one pattern; words you said may show
@@ -77,26 +79,34 @@ globalThis.SharhGuard ??= (() => {
     const at = /@|\bat\b/i.test(text), num = /\d/.test(text);
     if (on.email && at) { for (const r of RULES.email) run(...r); const install = INSTALL.test(text); for (let i = out.length; i--;) { const s = text.slice(...out[i]); if (/@latest$/i.test(s) || (install && VERSION.test(s))) out.splice(i, 1); } }
     if (num && text.length > 7) { if (on.phone) for (const r of RULES.phone) run(...r); if (on.card) for (const r of RULES.card) run(...r); }
-    if (on.secret && text.length > 7) for (const r of RULES.secret) run(...r);
-    if (on.person && text.length > 5) for (const r of RULES.person) run(...r);
+    // Most lines hold none of the signs a pattern needs, so those are looked for first.
+    const colon = /[:=：]/.test(text);
+    if (on.secret && text.length > 7) { if (/[\w./+-]{10}|PRIVATE KEY/.test(text)) for (const r of RULES.secret.slice(0, -1)) run(...r); else if (text.includes('://')) run(...RULES.secret.at(-2)); if (colon) run(...RULES.secret.at(-1)); }
+    if (on.person && text.length > 5) { const [name, address, born, ...said] = RULES.person; if (colon) { run(...name); run(...address); if (at) run(...BESIDE); } if (num) run(...born); if (/name is|سمي/i.test(text)) for (const r of said) run(...r); }
     if (mine) run(mine, null, same(raw));
     return out;
   }
   // Your own words match however they are spelled: أحمد, احمد and أَحمد are one name.
   const same = s => plain(s).replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\u00a0/g, ' ');
   const words = list => { const w = same(String(list || '')).replace(/[\u064b-\u0652\u0640]/g, '').split('\n').map(x => x.trim()).filter(x => x.length > 1).sort((a, b) => b.length - a.length); mine = w.length ? new RegExp(w.map(x => [...x].map(c => (/\s/.test(c) ? '\\s+' : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/[\u0621-\u064a]/.test(c) ? '[\\u064b-\\u0652\\u0640]*' : ''))).join('')).join('|'), 'giu') : null; };
-  const redact = text => { let out = '', p = 0; for (const [a, b] of find(text, { email: true, phone: true, card: true, secret: true, person: true }).sort((x, y) => x[0] - y[0])) { if (b <= p) continue; out += text.slice(p, Math.max(a, p)) + (a >= p ? '[hidden]' : ''); p = b; } return out + text.slice(p); };
+  const joined = hits => hits.sort((x, y) => x[0] - y[0]).reduce((out, [x, y]) => { const last = out.at(-1); if (last && x < last[1]) last[1] = Math.max(last[1], y); else out.push([x, y]); return out; }, []);
+  const swap = (text, hits, put) => { let out = '', p = 0; for (const [a, b] of joined(hits)) { out += text.slice(p, a) + put(text.slice(a, b)); p = b; } return out + text.slice(p); };
+  const redact = (text, by = '[hidden]') => swap(text, find(text, { email: true, phone: true, card: true, secret: true, person: true }), () => by);
+  const allowed = (text, hits) => (fine ? hits.filter(([a, b]) => !fine.has(same(text.slice(a, b)).toLowerCase().trim())) : hits);
 
   /* ---------------------------------------------------------------- covering it on the page */
   const NAME = 'sharh-private', FLAG = 'data-sharh-private';
   const INLINE = new Set('A ABBR B BDI BDO BIG CITE CODE DATA DEL DFN EM FONT I INS KBD LABEL MARK Q S SAMP SMALL SPAN STRONG SUB SUP TIME TT U VAR WBR'.split(' '));
+  const HOSTS = new Set('ARTICLE ASIDE BLOCKQUOTE BODY DIV FOOTER H1 H2 H3 H4 H5 H6 HEADER MAIN NAV P SECTION SPAN'.split(' '));   // the plain tags that can hold a page within the page
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'TITLE']);
   const ABOUT = /(?:^|[^a-z])(?:(?:full|first|last|given|family|middle|sur|customer|client|contact|user|cc)[-_ ]?name|name|bday|birth[-_ ]?(?:day|date)?|dob|(?:street|home|billing|shipping)?[-_ ]?address(?:[-_ ]?(?:line)?\d)?|street|postal[-_ ]?code|zip)(?:[^a-z]|$)/i;   // boxes about a person
   const LOCKED = /pass(word|code|wd)?|pwd|secret|token|api[-_ ]?key|otp|one-time-code|card-?number|cc-(number|csc|exp)|cvv|cvc|iban|ssn/i;
   let on = false, conf = null, cover = null, fog = null, sheet = null, watch = null, poll = 0;
   const kept = new WeakMap(), roots = new Set();      // text node -> its covers; every document or shadow root being watched
+  // Chrome paints a selection above everything else, with letters of its own colour. Here it takes the colour below it, which is none on covered text.
   const CSS_COVER = `::highlight(${NAME}-wait){color:transparent!important;-webkit-text-fill-color:transparent!important;background-color:rgba(139,142,151,.28)!important;text-shadow:none!important;text-decoration:none!important}
     ::highlight(${NAME}){color:transparent!important;-webkit-text-fill-color:transparent!important;background-color:#8b8e97!important;text-shadow:none!important;text-decoration:none!important}
+    ::selection{color:currentcolor!important;-webkit-text-fill-color:currentcolor!important;background-color:rgba(62,130,247,.42)!important;text-shadow:none!important}
     [${FLAG}]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;background:#8b8e97!important;caret-color:#17181c!important}
     [${FLAG}]::selection,[${FLAG}] *::selection{color:transparent!important;-webkit-text-fill-color:transparent!important;background:#6f727b!important}`;
 
@@ -117,18 +127,37 @@ globalThis.SharhGuard ??= (() => {
       await null;                                     // let the whole page be read first
       while (on && mine === round && waiting.size) {
         const all = [...waiting].slice(0, 1500).map(([text, spots]) => [text, spots, spots.some(s => ready(s) && onScreen(s))]).sort((a, b) => b[2] - a[2]), pack = []; let size = 0;
-        for (const x of all) { if (!x[1].some(ready)) { waiting.delete(x[0]); continue; } if (pack.length && (pack.length >= many || size + x[0].length > many * 110)) break; pack.push(x); size += x[0].length; }
-        if (!pack.length) continue;
+        const idle = document.hidden;                 // a tab in the background only prepares what you will see first
+        for (const x of all) { if (!x[1].some(ready)) { waiting.delete(x[0]); continue; } if ((idle && !x[2]) || pack.length && (pack.length >= many || size + x[0].length > many * 110)) break; pack.push(x); size += x[0].length; }
+        if (!pack.length) { if (idle) break; continue; }
         const sent = performance.now(), got = await call({ to: 'ai', op: 'read', kind: conf.ai, texts: pack.map(x => x[0]) });
         if (mine !== round || !on) break;
         if (!got?.v) { await call({ type: 'ai-wake' }); await new Promise(r => setTimeout(r, got?.error ? 1500 : 150)); continue; }
         const took = performance.now() - sent; if (took > 500) many = Math.max(2, many >> 1); else if (took < 200) many = Math.min(24, many * 2);
-        pack.forEach(([text, spots], i) => { known.set(text, got.v[i]); waiting.delete(text); for (const s of spots) if (ready(s) && s.map(n => n.data).join('') === text) put(s); });
+        pack.forEach(([text, spots], i) => { known.set(text, got.v[i]); waiting.delete(text); for (const s of spots) if (ready(s) && s.map(n => n.data).join('') === text) put(s); }); name(true);
         while (known.size > 6000) known.delete(known.keys().next().value);
       }
     } catch { /* Sharh was updated or removed */ }
     busy = false; if (on && mine !== round && waiting.size) think();
   }
+  globalThis.document?.addEventListener('visibilitychange', () => { if (on && waiting.size && !document.hidden) think(); });
+  const names = () => { const s = new Set(); for (const [line, got] of known) for (const [a, b, k] of got) if (b - a > 2 && wanted(k)) s.add(line.slice(a, b)); return s; };
+  /* ---- the name of the tab, where Gmail puts your address. It cannot be painted over, so it is written with dots and the true name is put back afterwards ---- */
+  const DOTS = '•••\u2060•••';                        // with an invisible mark inside, so they are never mistaken for dots of the page's own
+  let title = '', gone = [], puts = 0, since = 0, again = 0, stuck = false;
+  const truth = t => { let i = 0; return gone.length ? t.replaceAll(DOTS, () => gone[i++] ?? DOTS) : t; };   // a page may build its next name from the covered one
+  function name(anew) {
+    if (window !== window.top || (document.title === title && !anew)) return;
+    const real = truth(document.title), hits = find(real, conf); let hid = [];
+    if (conf.ai) for (const n of names()) for (let i = real.indexOf(n); i >= 0; i = real.indexOf(n, i + 1)) hits.push([i, i + n.length]);
+    const out = swap(real, allowed(real, hits), s => { hid.push(s); return DOTS; }), now = performance.now();
+    if (now - since > 1000) { since = now; puts = 0; }
+    stuck = out !== real && ++puts > 40;               // a page that insists on its own name would go round for ever: let it win, and try again later
+    if (stuck) { clearTimeout(again); again = setTimeout(name, 1000, true); hid = []; }
+    gone = hid; if (!stuck && out !== document.title) document.title = out;
+    title = document.title;
+  }
+  function unname() { clearTimeout(again); const t = truth(document.title); if (t !== document.title) document.title = t; gone = []; title = ''; stuck = false; }
   /* What a line is, going by the page around it: the heading of its column, or the short text it sits next to. */
   let heads = new Map();                              // table -> what each column holds, worked out again for every round of reading
   const TABLE = 'table,[role=grid],[role=treegrid],[role=table]', CELL = 'td,[role=cell],[role=gridcell]';
@@ -172,9 +201,8 @@ globalThis.SharhGuard ??= (() => {
     // A label can touch its value ("API key" + "sk_live…"), so each piece is also read by itself.
     if (nodes.length > 1) { let at = 0; for (const n of nodes) { for (const [a, b] of find(n.data, conf)) hits.push([a + at, b + at]); at += n.length; } }
     if (unsure) for (const n of nodes) if (n.length) keep(n, fog, 0, n.length);
-    if (fine) hits = hits.filter(([a, b]) => !fine.has(same(text.slice(a, b)).toLowerCase().trim()));
-    if (!hits.length) return;
-    hits = hits.sort((x, y) => x[0] - y[0]).reduce((out, [x, y]) => { const last = out.at(-1); if (last && x < last[1]) last[1] = Math.max(last[1], y); else out.push([x, y]); return out; }, []);
+    hits = allowed(text, hits); if (!hits.length) return;
+    hits = joined(hits);
     let pos = 0;
     for (const n of nodes) {
       for (const [a, b] of hits) { const x = Math.max(a - pos, 0), y = Math.min(b - pos, n.length); if (x < y) keep(n, cover, x, y); }
@@ -182,25 +210,43 @@ globalThis.SharhGuard ??= (() => {
     }
   }
   const lineOf = n => { let e = n.parentElement; while (e && INLINE.has(e.tagName) && e.parentElement) e = e.parentElement; return e || n.parentNode; };
+  // The one line around a piece of text. A counter beside a long list must not make the whole list be read again.
+  function line(n) {
+    const box = lineOf(n), w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, sees), out = [n];
+    for (const step of ['previousNode', 'nextNode']) {
+      w.currentNode = n;
+      for (let x = w[step](); x && x !== box; x = w[step]()) { if (x.nodeType === 1) { if (x.tagName === 'BR') break; continue; } if (lineOf(x) !== box) break; if (step === 'nextNode') out.push(x); else out.unshift(x); }
+    }
+    put(out); return out;
+  }
   const ours = e => e?.closest?.('[data-sharh]');
   // Read everything under a node, one line of text at a time.
   function scan(root) { heads = new Map(); read(root); }
+  const sees = n => (n.nodeType === 1 && (SKIP.has(n.tagName) || n.dataset?.sharh) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
   function read(root) {
     if (root.nodeType === 3) { root = lineOf(root); if (!root) return; }
     if (root.nodeType === 1 && (SKIP.has(root.tagName) || ours(root))) return;
     if (root.nodeType === 1 && INLINE.has(root.tagName)) root = lineOf(root.firstChild || root) || root;
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, n => (n.nodeType === 1 && (SKIP.has(n.tagName) || n.dataset?.sharh) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
-    let line = null, nodes = [];
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, sees);
+    let box = null, nodes = [];
     const flush = () => { if (nodes.length) put(nodes); nodes = []; };
-    if (root.nodeType === 1) field(root);
+    if (root.nodeType === 1) { field(root); if (HOSTS.has(root.tagName) || root.tagName.includes('-')) { const s = shadow(root); if (s) attach(s); } }
     for (let n = w.nextNode(); n; n = w.nextNode()) {
-      if (n.nodeType === 1) { field(n); if (n.tagName === 'BR') flush(); if (n.tagName.includes('-')) { const s = shadow(n); if (s) attach(s); } continue; }
-      const l = lineOf(n); if (l !== line) { flush(); line = l; }
+      if (n.nodeType === 1) { field(n); if (n.tagName === 'BR') flush(); const own = n.tagName.includes('-'); if (own || HOSTS.has(n.tagName)) { const s = shadow(n); if (s) attach(s); else if (own || (!n.firstChild && late.size < 300)) { late.set(n, lateAt = performance.now()); frame ||= requestAnimationFrame(look); } } continue; }
+      const l = lineOf(n); if (l !== box) { flush(); box = l; }
       nodes.push(n);
     }
     flush();
   }
   function shadow(e) { try { return e.shadowRoot || globalThis.chrome?.dom?.openOrClosedShadowRoot?.(e); } catch { return null; } }
+  // A component's own script can arrive after its tag, and an empty plain tag can be filled the same way. For a few seconds this looks before every frame, so the text is not drawn uncovered.
+  const late = new Map(); let lateAt = 0, frame = 0;
+  function look() {
+    frame = 0; if (!on) return;
+    const now = performance.now();
+    for (const [n, at] of late) { const s = n.isConnected && shadow(n); if (s) attach(s); if (s || !n.isConnected || (now - at > 2000 && !n.tagName.includes('-'))) late.delete(n); }
+    if (late.size && now - lateAt < 5000) frame = requestAnimationFrame(look);
+  }
   // Boxes you type in have no text to paint over, so the whole box is covered.
   function field(e) {
     if (!/^(INPUT|TEXTAREA)$/.test(e.tagName) || ours(e)) return;
@@ -212,7 +258,7 @@ globalThis.SharhGuard ??= (() => {
   function attach(root) {
     if (roots.has(root)) return;
     roots.add(root);
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    dress(root);
     watch.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['type'] });
     root.addEventListener('input', typed, true);
     scan(root === document ? document.documentElement || document : root);
@@ -220,42 +266,51 @@ globalThis.SharhGuard ??= (() => {
   const typed = e => { const t = e.composedPath()[0]; if (t?.tagName) field(t); };
   // Runs after a change and before the browser draws it, which is why new text does not flash.
   function seen(list) {
-    const lines = new Set();
+    const lines = new Set(), bits = new Set(); name(); dress(document);
+    // Text, or a <span> with nothing but text in it: one line is enough. Anything richer is read as a whole.
+    const small = (n, gone) => { if (n.tagName === 'SPAN') { const s = shadow(n); if (s) attach(s); } const t = n.nodeType === 3 ? n : !n.childElementCount && [...n.childNodes].find(c => c.nodeType === 3); if (t) bits.add(t); else if (n.childElementCount || gone) lines.add(lineOf(n)); };
     for (const m of list) {
       if (m.type === 'attributes') { if (m.target.type === 'text' && m.target.getAttribute(FLAG) !== 'lock' && conf.secret && LOCKED.test(m.target.autocomplete)) m.target.setAttribute(FLAG, 'lock'); field(m.target); continue; }
-      if (m.type === 'characterData') { lines.add(lineOf(m.target)); continue; }
-      for (const n of m.addedNodes) if (n.nodeType === 1 && !INLINE.has(n.tagName)) lines.add(n); else if (n.nodeType === 1 || n.nodeType === 3) lines.add(lineOf(n));
-      if (m.removedNodes.length && m.target.nodeType === 1 && INLINE.has(m.target.tagName)) lines.add(lineOf(m.target.firstChild || m.target));
+      if (m.type === 'characterData') { small(m.target); continue; }
+      for (const n of m.addedNodes) if (n.nodeType === 1 && !INLINE.has(n.tagName)) lines.add(n); else if (n.nodeType === 1 || n.nodeType === 3) small(n);
+      if (m.removedNodes.length && m.target.nodeType === 1 && INLINE.has(m.target.tagName)) small(m.target, true);
+      // What stood before and after can have become one line, or two.
+      for (const n of [m.previousSibling, m.nextSibling]) { const t = n?.nodeType === 3 ? n : n?.nodeType === 1 && INLINE.has(n.tagName) && document.createTreeWalker(n, NodeFilter.SHOW_TEXT).nextNode(); if (t) bits.add(t); }
     }
     for (const l of lines) if (l?.isConnected && ![...ups(l)].some(u => lines.has(u))) scan(l);
+    if (!bits.size) return;
+    heads = new Map(); const done = new Set();
+    for (const n of bits) { if (!n.isConnected || done.has(n)) continue; const box = lineOf(n); if (ours(box) || box.closest?.('script,style,noscript,template,textarea,title') || lines.has(box) || [...ups(box)].some(u => lines.has(u))) continue; for (const x of line(n)) done.add(x); }
   }
   function* ups(e) { for (e = e.parentNode; e; e = e.parentNode) yield e; }
+  const dress = root => { if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; };   // a page can replace the whole list of styles
   function sweep() {                                  // values set by a script make no event, and old covers need clearing out
-    for (const root of roots) { if (root !== document && !root.host?.isConnected) { roots.delete(root); continue; } if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; for (const e of root.querySelectorAll('input,textarea')) field(e); }
+    if (late.size) { cancelAnimationFrame(frame); look(); }
+    for (const root of roots) { if (root !== document && !root.host?.isConnected) { roots.delete(root); continue; } dress(root); for (const e of root.querySelectorAll('input,textarea')) field(e); }
     for (const set of [cover, fog]) for (const r of set) if (!r.startContainer.isConnected) set.delete(r);
     if (CSS.highlights.get(NAME) !== cover) CSS.highlights.set(NAME, cover); if (CSS.highlights.get(NAME + '-wait') !== fog) CSS.highlights.set(NAME + '-wait', fog);
   }
-  function stop() {
-    if (!on) return; on = false; round++; waiting.clear();
+  function stop(more) {
+    if (!on) return; on = false; if (!more) unname(); round++; waiting.clear();
     watch.disconnect(); clearInterval(poll); CSS.highlights.delete(NAME); CSS.highlights.delete(NAME + '-wait');
     for (const root of roots) { root.adoptedStyleSheets = root.adoptedStyleSheets.filter(s => s !== sheet); root.removeEventListener('input', typed, true); for (const e of root.querySelectorAll(`[${FLAG}]`)) e.removeAttribute(FLAG); }
     for (const set of [cover, fog]) for (const r of set) kept.delete(r.startContainer);
-    roots.clear();
+    roots.clear(); late.clear();
   }
   function set(settings) {
-    const g = settings.guard, sig = JSON.stringify(g); if (on && sig === conf.sig) return;
-    stop();
-    if (!g.on || !globalThis.CSS?.highlights) return;
+    const g = settings.guard, sig = JSON.stringify([...KINDS, 'words', 'allow', 'ai', 'strict'].map(k => g[k] || '')); if (on && g.on && sig === conf.sig) return;
+    const go = g.on && !!globalThis.CSS?.highlights; stop(go);
+    if (!go) return;
     on = true; conf = { ...g, sig }; words(g.words);
     fine = g.allow ? new Set(g.allow.split('\n').map(x => same(x).toLowerCase().trim()).filter(Boolean)) : null;
     cover = new Highlight(); cover.priority = 1000; CSS.highlights.set(NAME, cover); fog = new Highlight(); fog.priority = 999; CSS.highlights.set(NAME + '-wait', fog);
     sheet = new CSSStyleSheet(); sheet.replaceSync(CSS_COVER);
-    watch = new MutationObserver(seen); attach(document); poll = setInterval(sweep, 250);
+    watch = new MutationObserver(seen); attach(document); name(true); poll = setInterval(sweep, 250);
   }
   const count = () => { if (!on) return 0; let n = 0, last = null; for (const r of cover) { if (r.startContainer.isConnected && (r.startOffset > 0 || lineOf(r.startContainer) !== last)) n++; last = lineOf(r.startContainer); } for (const root of roots) n += root.querySelectorAll(`[${FLAG}]`).length; return n; };
   // The covered words at a place in the text, so one can be shown again.
   const at = (node, spot) => { const r = on && (kept.get(node) || []).find(k => cover.has(k) && spot >= k.startOffset && spot <= k.endOffset); return r ? node.data.slice(r.startOffset, r.endOffset) : ''; };
   // Text to give away, such as the AI request: also without the names already found on this page.
-  const clean = text => { const names = new Set(); for (const [line, got] of known) for (const [a, b, k] of got) if (b - a > 2 && wanted(k)) names.add(line.slice(a, b)); return redact(on && conf.ai ? [...names].sort((a, b) => b.length - a.length).reduce((t, n) => t.split(n).join('[hidden]'), text) : text); };
-  return { set, stop, count, find, redact, clean, at, words, isValue, labelled, KINDS, get on() { return on; }, get waiting() { return waiting.size; } };
+  const clean = text => redact(on && conf.ai ? [...names()].sort((a, b) => b.length - a.length).reduce((t, n) => t.split(n).join('[hidden]'), text) : text);
+  return { set, stop: () => stop(), sweep: () => { if (on) sweep(); }, count, find, redact, clean, at, words, isValue, labelled, KINDS, get on() { return on; }, get waiting() { return waiting.size; }, get stuck() { return on && stuck; } };
 })();

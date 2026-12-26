@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh video</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body>
+<header>
+  <button id="back" class="quiet" type="button" data-t="vd_back"></button>
+  <h1 id="name" dir="auto"></h1>
+  <p id="msg" role="status"></p>
+  <button id="undo" type="button" data-t="undo" disabled></button>
+</header>
+<nav data-tt="steps"><ol id="rows"></ol></nav>
+<main>
+  <div id="screen"><canvas id="view" width="16" height="9" role="img"></canvas><b id="count" hidden></b></div>
+  <div id="bar">
+    <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+    <input id="seek" type="range" min="0" max="1" step="0.01" value="0" data-tt="vd_seek">
+    <span id="time"></span>
+  </div>
+  <div id="take" hidden>
+    <i id="dot"></i><b id="takeAt" role="timer"></b><span id="meter"><i></i></span><p id="takeHow"></p>
+    <button id="takeNext" class="main" type="button" data-t="vd_next"></button><button id="takeStop" type="button" data-t="vd_stop"></button>
+  </div>
+  <div id="sets">
+    <section>
+      <h2 data-t="vd_look"></h2>
+      <div class="seg" id="shape" role="group" data-tt="vd_shape"><button type="button" data-v="wide">16:9</button><button type="button" data-v="tall">9:16</button><button type="button" data-v="square">1:1</button></div>
+      <p id="shapeHow"></p>
+      <label><input id="captions" type="checkbox"><span data-t="vd_captions"></span></label>
+      <label class="stack"><span data-t="vd_name"></span><input id="sign" type="text" maxlength="40" dir="auto" autocomplete="off" data-ph="signPh"></label>
+      <div class="line"><button id="logo" type="button" data-t="vd_logo"></button><canvas id="logoNow" width="1" height="1" hidden></canvas><button id="logoOff" class="quiet" type="button" data-t="vd_remove" hidden></button></div>
+    </section>
+    <section>
+      <h2 data-t="vd_sound"></h2>
+      <button id="talk" type="button" data-t="vd_talk"></button>
+      <p data-t="vd_talkHow"></p>
+      <div class="line"><button id="talkFile" type="button" data-t="vd_talkFile"></button><button id="talkOff" class="quiet" type="button" data-t="vd_talkOff" hidden></button></div>
+      <div class="line"><button id="music" type="button" data-t="vd_music"></button><span id="musicNow" dir="auto"></span><button id="musicOff" class="quiet" type="button" data-t="vd_remove" hidden></button></div>
+      <label class="stack" id="volBox" hidden><span data-t="vd_vol"></span><input id="vol" type="range" min="2" max="100"></label>
+      <p id="volHow" data-t="vd_duck" hidden></p>
+    </section>
+    <section>
+      <h2 data-t="vd_save"></h2>
+      <div class="line"><div class="seg" id="kind" role="group" data-tt="vd_kind"><button type="button" data-v="mp4">MP4</button><button type="button" data-v="webm">WebM</button><button type="button" data-v="gif">GIF</button></div>
+      <div class="seg" id="res" role="group" data-tt="vd_res"><button type="button" data-v="1080">1080</button><button type="button" data-v="720">720</button></div></div>
+      <p id="kindHow"></p>
+      <button id="make" class="main" type="button"></button>
+      <p id="guess"></p>
+      <div id="work" hidden><progress id="done" max="1" value="0"></progress><p id="left" role="status"></p><button id="stop" type="button" data-t="vd_cancel"></button></div>
+      <button id="watch" type="button" data-t="vd_watch" hidden></button>
+      <p id="warn" hidden></p>
+      <p class="check" data-t="vd_check"></p>
+    </section>
+  </div>
+</main>
+<dialog id="show"><button type="button" data-tt="close">✕</button><video controls></video></dialog>
+<input id="pick" type="file" hidden>
+<script src="shared.js"></script>
+<script src="store.js"></script>
+<script src="guard.js"></script>
+<script src="guide-core.js"></script>
+<script src="pen.js"></script>
+<script src="guide-draw.js"></script>
+<script src="video-plan.js"></script>
+<script src="video-draw.js"></script>
+<script src="video-sound.js"></script>
+<script src="video.js"></script>
+</body>
+</html>

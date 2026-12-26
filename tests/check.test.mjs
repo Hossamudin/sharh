@@ -33,7 +33,37 @@ const ORDINARY = ['On 25/12/2026 we met', '2026-12-25', 'Version 5.6.12', '$1,23
   'معك حق في هذا', 'عدد المشاهدات ١٢٣٤', 'This is Claude Opus 5.6', 'اسمي الكتب كثيرة'.slice(5), 'File name', 'Name your price', 'the address bar', 'Cairo, Egypt', 'npm install -g example-tool@latest', 'npx example-tool@1.2.3', 'example-tool@latest'];
 for (const t of PRIVATE) test(`hides: ${t.slice(0, 24)}`, () => assert.ok(guard.find(t, all).length));
 for (const t of ORDINARY) test(`leaves alone: ${t}`, () => assert.equal(guard.find(t, all).length, 0));
+for (const [t, out] of [['من: كريم عادل karim@example.com', 'من: # #'], ['من: كريم عادلkarim@example.com', 'من: #'], ['From: "Karim Adel" <karim@example.com>', 'From: "#" <#>'], ['from: karim adel (karim@example.com)', 'from: # (#)'], ['From: London to Cairo', 'From: London to Cairo'], ['من: القاهرة. راسلنا على help@example.com', 'من: القاهرة. راسلنا على #']])
+  test(`a name before an email: ${t}`, () => assert.equal(guard.redact(t, '#'), out));
 test('redact keeps the rest of the sentence', () => assert.equal(guard.redact('Write to a@example.com today.'), 'Write to [hidden] today.'));
+
+/* ---- the name of the tab, on a pretend page ---- */
+const KINDS = { on: true, words: '', allow: '', ...all };
+function page(title) {
+  const text = v => v.replace(/\s+/g, ' ').trim(), t = { title: text(title), sets: 0 };
+  const document = { get title() { return t.title; }, set title(v) { t.title = text(v); t.sets++; }, addEventListener() {}, removeEventListener() {}, adoptedStyleSheets: [], querySelectorAll: () => [], documentElement: { nodeType: 1, tagName: 'STYLE' } };
+  const c = { document, performance: { now: () => 0 }, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {}, CSS: { highlights: new Map() }, Highlight: Set, CSSStyleSheet: class { replaceSync() {} }, MutationObserver: class { constructor(f) { t.changed = () => f([]); } observe() {} disconnect() {} } };
+  c.window = c; c.top = c; vm.createContext(c); new vm.Script(read('guard.js')).runInContext(c);
+  return { t, G: c.SharhGuard, to: v => { document.title = v; t.changed(); } };
+}
+test('covers an address in the tab name and puts the true name back', () => {
+  const { t, G, to } = page('Inbox (3) - sara@example.com - Gmail'); G.set({ guard: KINDS });
+  assert.match(t.title, /^Inbox \(3\) - \S+ - Gmail$/); assert.ok(!t.title.includes('@'));
+  to('Inbox (4) - sara@example.com - Gmail'); assert.ok(t.title.startsWith('Inbox (4)') && !t.title.includes('@'));
+  to('* ' + t.title); G.set({ guard: { ...KINDS, words: 'Falcon' } }); assert.ok(!t.title.includes('@'));
+  G.stop(); assert.equal(t.title, '* Inbox (4) - sara@example.com - Gmail');
+});
+test('an ordinary tab name is never written', () => { const { t, G, to } = page('Workflows - n8n'); G.set({ guard: KINDS }); const n = t.sets; to('Editor •••••• - n8n'); G.stop(); assert.equal(t.sets, n + 1); assert.equal(t.title, 'Editor •••••• - n8n'); });
+test('a page that insists on its own name wins, instead of going round for ever', () => {
+  const { t, G } = page('sara@example.com'); G.set({ guard: KINDS }); let rounds = 0;
+  while (!t.title.includes('@') && rounds < 500) { t.title = 'sara@example.com'; t.changed(); rounds++; }
+  assert.ok(rounds > 5 && rounds < 100, String(rounds)); assert.ok(G.stuck);
+});
+test('hiding on every site is off by default, and older settings still load', () => {
+  const c = vm.createContext({ structuredClone }); new vm.Script(read('shared.js')).runInContext(c); const S = c.Sharh; c.location = { protocol: 'https:', hostname: 'a.example' };
+  const old = S.merge({ guard: { on: true, sites: ['a.example'], words: 'x' } }).guard; assert.equal(old.every, false); assert.equal(old.words, 'x'); assert.ok(S.always(old));
+  c.location = { protocol: 'https:', hostname: 'b.example' }; assert.ok(!S.always(old)); assert.ok(S.always({ ...old, every: true }));
+});
 
 /* ---- the optional AI, without the model itself ---- */
 const { tokens, spans, windows, WINDOW } = await import('../extension/ai/tags.mjs');
@@ -59,4 +89,21 @@ test('the engine is in the package and the model is pinned', () => {
   const w = read('ai/worker.mjs'); for (const [, f] of w.matchAll(/'\.\/([\w.-]+)'/g)) assert.ok(fs.existsSync(new URL('ai/' + f, dir)), f);
   assert.match(w, /resolve\/[0-9a-f]{40}\//); assert.equal([...w.matchAll(/sha: '[0-9a-f]{64}'/g)].length, 3); assert.ok(manifest.permissions.includes('offscreen'));
 });
-test('every text exists in both languages', () => { for (const [, k, v] of read('shared.js').matchAll(/\b(brain\w*|guard\w*|word[A-Z]\w*|site[A-Z]\w*|g_\w+): (\[[^\]]*\])/g)) assert.match(v, /[\u0600-\u06ff]/, k); });
+test('every text exists in both languages', () => { for (const [, k, v] of read('shared.js').matchAll(/\b(brain\w*|guard\w*|every\w*|tabs?[A-Z_]\w*|tabs|word[A-Z]\w*|site[A-Z]\w*|g_\w+): (\[[^\]]*\])/g)) assert.match(v, /[\u0600-\u06ff]/, k); });
+
+/* ---- the cursor ---- */
+new vm.Script(read('cursor.js')).runInThisContext(); new vm.Script(read('shared.js')).runInThisContext();
+const { picture } = globalThis.SharhCursorArt, looks = globalThis.Sharh.merge().looks;
+test('old settings open as Live and lose nothing else', () => {
+  for (const smooth of [true, false]) { const s = Sharh.merge({ smooth, look: 'arrow', clicks: false, looks: { arrow: { size: 300 } } }); assert.equal(s.motion, 'live'); assert.ok(!('smooth' in s)); assert.equal(s.looks.arrow.size, 300); assert.equal(s.clicks, false); }
+  assert.equal(Sharh.merge({ motion: 'smooth' }).motion, 'smooth'); assert.equal(Sharh.merge({ motion: 'odd' }).motion, 'live');
+});
+test('a cursor picture is never bigger than Chrome accepts, and clicks inside itself', () => {
+  for (const look of ['faded', 'arrow', 'hand', 'halo', 'laser']) for (const shape of ['arrow', 'hand']) for (const size of [50, 100, 200, 300, 400]) for (const zoom of [0.5, 1, 1.5, 2]) {
+    const c = picture(look, shape, { ...looks[look], size }, zoom); if (!c) continue;
+    assert.ok(c.w <= 128 && c.h <= 128 && c.x >= 0 && c.y >= 0 && c.x < c.w && c.y < c.h, look + size); assert.match(c.css, new RegExp(`^url\\("data:image/svg\\+xml,[^"]+"\\) ${c.x} ${c.y}, (default|pointer)$`)); assert.ok(!/NaN|undefined/.test(c.svg));
+  }
+  for (const look of ['faded', 'arrow', 'hand']) assert.ok(picture(look, look === 'hand' ? 'hand' : 'arrow', { ...looks[look], size: 400 }), look);
+  assert.ok(picture('halo', 'arrow', { ...looks.halo, size: 185 })); assert.equal(picture('halo', 'arrow', { ...looks.halo, size: 200 }), null); assert.equal(picture('laser', 'arrow', { ...looks.laser, size: 300 }), null);
+});
+test('the movement texts exist in both languages', () => { for (const k of ['motion', 'm_live', 'm_smooth', 'liveHint', 'smoothHint']) assert.match(new RegExp(`\\b${k}: (\\[[^\\]]*\\])`).exec(read('shared.js'))[1], /[\u0600-\u06ff]/, k); });

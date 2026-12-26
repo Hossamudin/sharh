@@ -15,6 +15,7 @@
   <button id="new" type="button" data-t="newP"></button>
   <nav id="list"></nav>
   <footer>
+    <button id="practice" class="quiet" type="button" data-t="practice"></button>
     <button id="help" class="quiet" type="button" data-t="help"></button>
     <button id="keys" class="quiet" type="button" data-t="shortcuts"></button>
     <button id="backup" class="quiet" type="button" data-t="backup"></button>
@@ -26,6 +27,7 @@
   </footer>
 </aside>
 <main>
+  <p id="news" hidden><span data-t="newPractice"></span> <button id="newGo" type="button" data-t="newGo"></button><button id="newNo" class="quiet" type="button" data-tt="newNo">×</button></p>
   <div class="head">
     <h1 id="title" class="plain" hidden></h1>
     <input id="name" type="text" data-ph="untitled" maxlength="80" dir="auto" autocomplete="off">
@@ -42,14 +44,17 @@
   <p id="msg" role="status"></p>
   <ol id="grid"></ol>
   <div id="empty" class="empty" hidden></div>
+  <section id="guides" hidden></section>
   <textarea id="notes" data-ph="projNotes" dir="auto"></textarea>
   <div class="foot">
+    <button id="guide" type="button" data-t="gd_new"></button>
     <button id="copy" type="button" data-t="copyText"></button>
     <button id="export" type="button" data-t="exportP"></button>
     <button id="del" class="quiet end" type="button" data-t="delP"></button>
   </div>
 </main>
 <script src="shared.js"></script>
+<script src="guide-core.js"></script>
 <script src="store.js"></script>
 <script src="library.js"></script>
 </body>

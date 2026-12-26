@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="practice.css">
+</head>
+<body>
+<section id="panel" popover="manual" aria-labelledby="brand">
+  <header><img src="icons/128.png" alt="" width="28" height="28"><b id="brand" data-x="title"></b><button id="lang" class="quiet" type="button" data-t="lang"></button></header>
+  <div id="lesson"></div>
+  <details id="all"><summary data-x="all"></summary><nav id="list"></nav></details>
+  <footer>
+    <p data-x="saved"></p>
+    <a href="welcome.html" target="_blank" data-x="keys"></a>
+    <button id="over" class="quiet" type="button" data-x="over"></button>
+    <div id="ask" role="group" aria-labelledby="askText" hidden><p id="askText" data-x="overAsk"></p><button id="yes" type="button" data-x="over"></button><button id="no" class="quiet" type="button" data-x="cancel"></button></div>
+  </footer>
+  <p id="say" role="status"></p>
+</section>
+<main id="shop">
+  <header>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8zM8 9a4 4 0 0 1 8 0"/></svg><b data-s="shop"></b><span class="tag" data-s="pretend"></span>
+    <nav>
+      <button type="button" class="on" data-s="orders" data-nil></button><button type="button" data-s="products" data-nil></button>
+      <span class="drop" id="teamBox"><button id="team" type="button" aria-expanded="false" aria-controls="teamList"><span data-s="team"></span></button><ul id="teamList" hidden><li data-s="t1"></li><li data-s="t2"></li><li data-s="t3"></li></ul></span>
+      <span class="drop"><button id="more" type="button" aria-expanded="false" aria-controls="moreList"><span data-s="more"></span></button><ul id="moreList" hidden><li><button id="mail" type="button" data-s="mail" data-nil></button></li><li><button type="button" data-s="list" data-nil></button></li><li><button type="button" data-s="print" data-nil></button></li></ul></span>
+    </nav>
+  </header>
+  <p id="note" data-s="note"></p>
+  <div class="stats"><div><span data-s="today"></span><b>24</b></div><div id="late"><span data-s="late"></span> <b>2</b></div><div><span data-s="sales"></span><b>1,860</b></div></div>
+  <div class="cols">
+    <section>
+      <div class="top"><h2 data-s="orders"></h2><label><span data-s="show"></span> <select id="filter"><option value="" data-s="any"></option><option value="late" data-s="s_late"></option><option value="way" data-s="s_way"></option><option value="paid" data-s="s_paid"></option></select></label></div>
+      <table><thead><tr><th data-s="order"></th><th data-s="who"></th><th data-s="state"></th><th data-s="total"></th></tr></thead><tbody id="rows">
+        <tr data-k="late"><td>1042</td><td data-s="barqoon"></td><td><i data-s="s_late"></i></td><td>420</td></tr>
+        <tr data-k="way" id="row"><td>1041</td><td data-s="adam"></td><td><i data-s="s_way"></i></td><td>185</td></tr>
+        <tr data-k="paid"><td>1040</td><td data-s="huda"></td><td><i data-s="s_paid"></i></td><td>96</td></tr>
+        <tr data-k="late"><td>1039</td><td data-s="barqoon"></td><td><i data-s="s_late"></i></td><td>310</td></tr>
+      </tbody></table>
+    </section>
+    <section id="card">
+      <h2 data-s="detail"></h2>
+      <dl><dt data-s="person"></dt><dd data-s="sara"></dd><dt data-s="company"></dt><dd><span id="company" data-s="barqoon"></span></dd><dt data-s="email"></dt><dd><bdi id="email">salma.nour@example.com</bdi></dd><dt data-s="phone"></dt><dd><bdi id="phone">+1 202 555 0142</bdi></dd></dl>
+      <form id="form"><label for="text" data-s="write"></label><input id="text" type="text" autocomplete="off"><button type="submit" data-s="send"></button></form>
+    </section>
+  </div>
+  <p id="told" role="status"></p>
+</main>
+<script src="shared.js"></script>
+<script src="practice-text.js"></script>
+<script src="practice-store.js"></script>
+<script src="manual.js"></script>
+<script src="guard.js"></script>
+<script src="cursor.js"></script>
+<script src="select.js"></script>
+<script src="pen.js"></script>
+<script src="quiet.js"></script>
+<script src="freeze.js"></script>
+<script src="dock.js"></script>
+<script src="desk.js"></script>
+<script src="overlay.js"></script>
+<script src="guide-core.js"></script>
+<script src="guide-page.js"></script>
+<script src="practice.js"></script>
+</body>
+</html>

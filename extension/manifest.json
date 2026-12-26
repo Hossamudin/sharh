@@ -3,7 +3,7 @@
   "name": "__MSG_name__",
   "short_name": "__MSG_short__",
   "description": "__MSG_desc__",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "homepage_url": "https://khabeer.online",
   "default_locale": "en",
   "minimum_chrome_version": "128",
@@ -17,7 +17,7 @@
     "offscreen"
   ],
   "optional_host_permissions": [
-    "*://*/*"
+    "<all_urls>"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
@@ -27,6 +27,7 @@
   },
   "action": {
     "default_title": "__MSG_short__ (Alt+S)",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png",
@@ -41,10 +42,11 @@
     "128": "icons/128.png"
   },
   "commands": {
-    "_execute_action": {
+    "open-sharh": {
       "suggested_key": {
         "default": "Alt+S"
-      }
+      },
+      "description": "__MSG_openHere__"
     },
     "open-library": {
       "suggested_key": {

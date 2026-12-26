@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sharh notes</title>
+<title>Sharh</title>
 <link rel="icon" href="icons/32.png">
 <link rel="stylesheet" href="pages.css">
 <link rel="stylesheet" href="notes.css">
@@ -13,15 +13,29 @@
   <span id="where"></span>
   <button id="play" class="main" type="button"></button>
 </header>
-<p id="page" dir="auto"></p>
-<ol id="steps"></ol>
-<p id="none" data-t="notesNone" hidden></p>
+<p id="say" role="status" hidden><span></span> <button type="button" data-t="d_go"></button></p>
+<section id="tools" hidden>
+  <div id="draw" class="grid" role="group" data-tt="tools"></div>
+  <div class="line edit"><div id="colors" role="group" data-tt="d_colors"></div><div id="back"></div></div>
+  <div class="line"><button id="hide" class="flip" type="button" role="switch"></button><button id="look" class="flip" type="button" aria-controls="looks"></button></div>
+  <div id="looks" class="grid" role="group" data-tt="look" hidden></div>
+  <button id="off" class="flip" type="button" role="switch" aria-describedby="offWhy"><span data-t="d_off"></span><i></i></button>
+  <p id="offWhy" data-t="d_offOn" hidden></p>
+  <div id="chosen" class="line" hidden><b></b></div>
+</section>
+<main>
+  <p id="page" dir="auto"></p>
+  <ol id="steps"></ol>
+  <p id="none" hidden></p>
+</main>
+<p id="toast" role="status"></p>
 <footer>
-  <button id="prev" type="button" data-t="back"></button>
-  <button id="next" type="button" data-t="next"></button>
-  <p data-t="keep"></p>
+  <div id="walk"><button id="prev" type="button" data-t="back"></button><button id="next" type="button" data-t="next"></button></div>
+  <p id="keep" data-t="keep"></p>
+  <p id="menus" data-t="d_menu"></p>
 </footer>
 <script src="shared.js"></script>
+<script src="desk.js"></script>
 <script src="notes.js"></script>
 </body>
 </html>

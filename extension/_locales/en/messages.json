@@ -10,5 +10,8 @@
   },
   "openLib": {
     "message": "Open the Library"
+  },
+  "openHere": {
+    "message": "Open or close Sharh on a page"
   }
 }

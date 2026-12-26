@@ -49,3 +49,6 @@ h1.plain { flex: 1; font-size: 26px; }
 @media (max-width: 760px) { body { grid-template-columns: 1fr; } #rail { position: static; height: auto; } #rail nav { max-height: 180px; } main { padding: 20px 16px 50px; } .adder { flex-wrap: wrap; } .adder input { flex-basis: 100%; } }
 #rail footer a { color: var(--mute); font-size: 12px; padding: 0 10px; text-underline-offset: 3px; }
 #rail footer a:hover { color: var(--text); }
+#guides { margin-top: 26px; display: grid; gap: 6px; } #guides h2 { font-size: 16px; margin-bottom: 2px; }
+#guides div { display: flex; gap: 4px; max-width: 620px; } #guides a { flex: 1; min-width: 0; justify-content: space-between; } #guides a span { overflow: hidden; text-overflow: ellipsis; } #guides small { color: var(--mute); font-size: 13px; }
+#news { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 14px; color: var(--mute); font-size: 13px; } #news button { min-height: 28px; padding: 2px 10px; font-size: 13px; } #news button:last-child { margin-inline-start: -6px; padding: 2px 8px; }

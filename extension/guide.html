@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh guide</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="send.css">
+</head>
+<body>
+<header>
+  <button id="back" class="quiet" type="button"></button>
+  <p id="msg" role="status"></p>
+  <button id="undo" type="button" data-t="undo" hidden></button>
+</header>
+<main>
+  <div id="top">
+    <input id="title" type="text" data-ph="gd_title" maxlength="200" dir="auto" autocomplete="off">
+    <textarea id="intro" data-ph="gd_intro" dir="auto" rows="2"></textarea>
+    <div class="opts">
+      <div class="seg" role="group" data-tt="gd_lang"><button type="button" data-lang="en">English</button><button type="button" data-lang="ar">العربية</button></div>
+      <label id="earlierBox"><input id="earlier" type="checkbox"><span data-t="gd_earlier"></span></label>
+    </div>
+  </div>
+  <div id="warn" hidden></div>
+  <ol id="steps"></ol>
+  <details id="more">
+    <summary data-t="gd_addMore"></summary>
+    <p data-t="gd_pagesHow"></p>
+    <div id="pages"></div>
+    <button id="collect" class="main" type="button" data-t="gd_collect"></button>
+    <p data-t="gd_recWhere"></p>
+  </details>
+</main>
+<aside>
+  <h2 data-t="gd_out"></h2>
+  <section>
+    <button id="folder" class="main" type="button" data-t="gd_folder"></button>
+    <p id="folderNow"></p>
+    <button id="folderPick" class="quiet" type="button" data-t="gd_folderPick" hidden></button>
+  </section>
+  <section><button id="video" type="button" data-t="gd_video"></button><p data-t="gd_videoHow"></p></section>
+  <section><button id="pdf" type="button" data-t="gd_pdf"></button><p data-t="gd_pdfHow"></p></section>
+  <section><button id="ai" type="button" data-t="gd_ai"></button><p data-t="gd_aiHow"></p></section>
+  <section><button id="article" type="button" data-t="gd_article"></button><p data-t="gd_articleHow"></p></section>
+  <section class="two"><button id="web" type="button" data-t="gd_web"></button><button id="zip" type="button" data-t="gd_zip"></button><p data-t="gd_webHow"></p></section>
+  <section><button id="hook" type="button" data-t="sd_open"></button><p data-t="sd_how"></p></section>
+  <!-- More ways out go here: a <section> like the ones above. guide.js: ready() gives the finished object, files() gives every file. -->
+  <div id="outMore"></div>
+  <p class="check" data-t="gd_check"></p>
+</aside>
+<dialog id="big"><button type="button" data-tt="close">✕</button><canvas></canvas></dialog>
+<dialog id="send" aria-labelledby="sendTitle">
+  <div class="head"><h2 id="sendTitle" data-t="sd_open"></h2><button id="sendClose" class="quiet" type="button" data-tt="close">✕</button></div>
+  <div class="body">
+    <fieldset id="hookBox"><legend data-t="sd_to"></legend><div id="hookList"></div><button id="hookAdd" class="quiet" type="button" data-t="sd_add"></button></fieldset>
+    <form id="hookForm" novalidate hidden>
+      <label><span data-t="sd_name"></span><input id="hookName" type="text" data-ph="sd_namePh" maxlength="60" dir="auto" autocomplete="off"></label>
+      <label><span data-t="sd_url"></span><input id="hookUrl" type="text" inputmode="url" dir="ltr" placeholder="https://" autocomplete="off" spellcheck="false" aria-describedby="hookBad"></label>
+      <p data-t="sd_urlHow"></p>
+      <details id="hookSecret"><summary data-t="sd_secret"></summary>
+        <label><span data-t="sd_hName"></span><input id="hookKey" type="text" dir="ltr" placeholder="X-Sharh-Key" autocomplete="off" spellcheck="false"></label>
+        <label><span data-t="sd_hValue"></span><input id="hookValue" type="password" dir="ltr" autocomplete="new-password" spellcheck="false"></label>
+        <p data-t="sd_secretHow"></p><button id="hookDrop" class="quiet" type="button" data-t="sd_hDrop"></button>
+      </details>
+      <p id="hookBad" class="bad" role="alert"></p>
+      <div class="row"><button class="main" data-t="sd_save"></button><button id="hookCancel" type="button" data-t="sd_cancel"></button></div>
+    </form>
+    <div id="sendMain">
+      <fieldset id="want"><legend data-t="sd_what"></legend>
+        <div class="seg" role="group" data-tt="sd_what"><button type="button" data-json="" data-t="sd_full"></button><button type="button" data-json="1" data-t="sd_json"></button></div>
+        <p id="jsonHow" data-t="sd_jsonHow"></p>
+        <label><input type="checkbox" data-want="words"><span data-t="sd_words"></span></label>
+        <label><input type="checkbox" data-want="links"><span data-t="sd_links"></span></label>
+        <label><input type="checkbox" data-want="pageText" aria-describedby="pageOff"><span data-t="sd_page"></span></label>
+        <p id="pageOff" data-t="sd_pageOff"></p>
+        <label><input type="checkbox" data-want="marked"><span data-t="sd_marked"></span></label>
+        <label><input type="checkbox" data-want="clean"><span data-t="sd_clean"></span></label>
+        <label><input type="checkbox" data-want="small"><span data-t="sd_small"></span></label>
+      </fieldset>
+      <section id="will"><h3 data-t="sd_will"></h3>
+        <p><span data-t="sd_addr"></span> <bdi id="sendUrl" dir="ltr"></bdi></p>
+        <p id="sendKey"><span data-t="sd_with"></span> <bdi dir="ltr"></bdi></p>
+        <p id="sendSum" role="status"></p><p id="sendWarn" class="bad" hidden></p>
+        <details id="sendLook"><summary data-t="sd_look"></summary><div id="sendPics"></div><pre id="sendText" dir="auto" tabindex="0"></pre></details>
+      </section>
+      <details id="sendDev"><summary data-t="sd_dev"></summary><p data-t="sd_devHow"></p><pre id="sendShape" dir="ltr" tabindex="0"></pre><p><a id="sendMore" target="_blank" rel="noreferrer" data-t="sd_devMore"></a></p></details>
+    </div>
+  </div>
+  <div class="foot">
+    <p id="sendMsg" role="status"></p>
+    <div id="answer" hidden><label for="answerText" data-t="sd_answer"></label><textarea id="answerText" readonly dir="auto" rows="4"></textarea><p id="answerCut" data-t="sd_cut"></p><button id="answerCopy" type="button" data-t="sd_copy"></button></div>
+    <div class="row"><button id="sendGo" class="main" type="button"></button><button id="sendStop" type="button" data-t="sd_stop" hidden></button><span id="sendTime" aria-hidden="true"></span></div>
+  </div>
+</dialog>
+<div id="print"></div>
+<script src="shared.js"></script>
+<script src="store.js"></script>
+<script src="guard.js"></script>
+<script src="guide-core.js"></script>
+<script src="pen.js"></script>
+<script src="guide-draw.js"></script>
+<script src="guide.js"></script>
+<script src="send-core.js"></script>
+<script src="send.js"></script>
+</body>
+</html>

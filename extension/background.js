@@ -1,13 +1,13 @@
 importScripts('shared.js', 'store.js');
-const FILES = ['shared.js', 'guard.js', 'cursor.js', 'overlay.js'];
+const FILES = ['shared.js', 'guard.js', 'cursor.js', 'select.js', 'pen.js', 'quiet.js', 'freeze.js', 'dock.js', 'desk.js', 'overlay.js'];
 const HOME = chrome.runtime.getURL('');
-const LIB = HOME + 'library.html', STAGE = HOME + 'stage.html', NOTES = HOME + 'notes.html', WELCOME = HOME + 'welcome.html';
+const LIB = HOME + 'library.html', STAGE = HOME + 'stage.html', NOTES = HOME + 'notes.html', WELCOME = HOME + 'welcome.html', PRACTICE = HOME + 'practice.html';
 
 /* What is going on right now. Chrome stops this script when idle, so it is kept in session storage and changed one step at a time. */
 let queue = Promise.resolve();
 function change(fn) {
   const job = queue.then(async () => {
-    const s = { open: [], tabs: {}, stage: null, run: null, armed: null, fresh: {}, last: null, notes: null, ...(await chrome.storage.session.get('s')).s };
+    const s = { open: [], tabs: {}, stage: null, run: null, rec: null, armed: null, fresh: {}, last: null, notes: null, cover: [], ...(await chrome.storage.session.get('s')).s };
     const out = await fn(s);
     await chrome.storage.session.set({ s });
     return out;
@@ -28,8 +28,11 @@ function inject(tabId, auto) {
   return job;
 }
 async function injectNow(tabId, auto) {
+  if (!auto && await Guides.key(tabId)) return;       // while steps are recorded, opening Sharh means stop
   const target = { tabId };
   if (auto) await chrome.scripting.executeScript({ target, func: () => { globalThis.__sharhAuto = true; } });
+  // The toolbar stays off the page while the second window has it: say so first, or it would show for a moment.
+  if ((await chrome.storage.local.get('barAway')).barAway && (await change(s => s.notes))) await chrome.scripting.executeScript({ target, func: () => { globalThis.__sharhDesk = true; } });
   await chrome.scripting.executeScript({ target, files: FILES });
 }
 async function openPage(url, find = url) {
@@ -57,31 +60,31 @@ async function capture(windowId, width) {
 }
 
 /* ---- opening Sharh ---- */
-chrome.action.onClicked.addListener(async tab => {
-  if (tab.url?.startsWith(HOME)) { announce({ type: 'toggle', to: tab.id }); return; }
-  const armed = await change(s => { const a = s.armed === tab.id; s.armed = null; return a; });
-  if (armed) { tell(tab.id, { type: 'armed' }); return; }
+async function openHere(tab) {
+  const armed = await change(s => { const a = s.armed === tab.id; s.armed = null; return a; }), own = tab.url?.startsWith(HOME);
+  if (armed) { if (own) announce({ type: 'armed', to: tab.id }); else tell(tab.id, { type: 'armed' }); return; }
+  if (own) { if (!await Guides.key(tab.id)) announce({ type: 'toggle', to: tab.id }); return; }
   try { await inject(tab.id); }
   catch {                                             // the Web Store, PDFs from disk, browser pages
     if (/^(https?|file):/.test(tab.url || '')) try { await picture(tab); return; } catch { /* not allowed either */ }
     library();
   }
-});
+}
+chrome.action.onClicked.addListener(openHere);           // only when the icon has no menu, see icon-back.js
 async function picture(tab) {                         // cannot be marked directly: put a picture of it on the Stage instead
   const p = await currentProject(), { blob } = await capture(tab.windowId);
   const it = await Store.add(p.id, { type: 'image', blob, title: tab.title, url: tab.url });
   openPage(`${STAGE}?p=${p.id}#${it.id}`, STAGE);
 }
-chrome.commands.onCommand.addListener(c => { if (c === 'open-library') library(); });
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  syncSites(); aiCheck();                             // an update clears what was registered
-  Sharh.pickLang(await Sharh.settings());
-  await chrome.contextMenus.removeAll();
-  chrome.contextMenus.create({ id: 'library', title: Sharh.t('openLib'), contexts: ['action'] });
-  chrome.contextMenus.create({ id: 'help', title: Sharh.t('help'), contexts: ['action'] });
-  if (reason === 'install') chrome.tabs.create({ url: WELCOME });
+chrome.commands.onCommand.addListener((c, tab) => { if (c === 'open-library') library(); else if (c === 'open-sharh') { Icon.settle(); if (tab) openHere(tab); } });
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  aiCheck();
+  const now = await Sharh.settings(); Sharh.pickLang(now);
+  syncSites().then(() => { if (now.guard.every) coverTabs(); });   // an update clears what was registered, and leaves open tabs with the old copy
+  if (reason === 'install') { Practice.news(); chrome.tabs.create({ url: PRACTICE }); }
+  else if (reason === 'update') Practice.news(previousVersion);
 });
-chrome.contextMenus.onClicked.addListener(i => (i.menuItemId === 'help' ? openPage(WELCOME) : library()));
+chrome.contextMenus.onClicked.addListener(i => (i.menuItemId === 'straight' ? Icon.choose(i.checked) : i.menuItemId === 'help' ? openPage(WELCOME) : library()));
 
 // A reload wipes the page. If Sharh was open there, bring it back (Chrome allows this on the same site, or with permission).
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {
@@ -101,12 +104,31 @@ chrome.tabs.onRemoved.addListener(tabId => change(s => {
 }));
 
 /* ---- sites where private details are always hidden, from the first moment ---- */
-async function syncSites() {
-  const { guard } = await Sharh.settings(), matches = [];
-  for (const h of guard.sites) if (/^[\w.-]+$/.test(h) && await chrome.permissions.contains({ origins: [`*://${h}/*`] })) matches.push(`*://${h}/*`);
-  await chrome.scripting.unregisterContentScripts({ ids: ['always'] }).catch(() => {});
-  if (matches.length) await chrome.scripting.registerContentScripts([{ id: 'always', matches, js: ['shared.js', 'guard.js', 'always.js'], runAt: 'document_start', persistAcrossSessions: true }]);
+const EVERY = '*://*/*', ALWAYS = ['shared.js', 'guard.js', 'always.js'], can = o => chrome.permissions.contains({ origins: [o] });
+let syncing = Promise.resolve();
+const syncSites = () => (syncing = syncing.then(syncNow, syncNow));
+async function syncNow() {
+  const { guard } = await Sharh.settings(), every = guard.every && await can(EVERY), matches = every ? [EVERY] : [];
+  if (!every) for (const h of guard.sites) if (/^[\w.-]+$/.test(h) && await can(`*://${h}/*`)) matches.push(`*://${h}/*`);
+  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: ['always'] })).length;
+  if (!matches.length) { if (have) await chrome.scripting.unregisterContentScripts({ ids: ['always'] }); return; }
+  // Changed in one step, so a page that opens at this moment is not missed.
+  await chrome.scripting[have ? 'updateContentScripts' : 'registerContentScripts']([{ id: 'always', matches, js: ALWAYS, runAt: 'document_start', allFrames: every, matchOriginAsFallback: every, persistAcrossSessions: true }]);
 }
+// Tabs that are already open: the ones on screen first. A tab that is asleep may never answer, so nothing waits for it.
+const coverTab = tabId => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ALWAYS, injectImmediately: true }).catch(() => {});
+async function coverTabs() {
+  const tabs = (await chrome.tabs.query({})).filter(t => !t.discarded), soon = list => Promise.race([Promise.all(list.map(t => coverTab(t.id))), new Promise(r => setTimeout(r, 1500))]);
+  await soon(tabs.filter(t => t.active)); await soon(tabs.filter(t => !t.active));
+}
+// Going back can bring a page out of memory exactly as it was before hiding was switched on.
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  if (info.status !== 'complete' || !(await Sharh.settings()).guard.every) return;
+  const [got] = await chrome.scripting.executeScript({ target: { tabId }, func: () => !!globalThis.SharhGuard?.awake }).catch(() => []);
+  if (got && !got.result) coverTab(tabId);
+});
+// Taken back in Chrome's own settings: the switch must not go on saying it works.
+chrome.permissions.onRemoved.addListener(async () => { const s = await Sharh.settings(); if (s.guard.every && !await can(EVERY)) { s.guard.every = false; await chrome.storage.local.set({ settings: s }); } syncSites(); });
 /* ---- the optional AI, in a hidden page of its own ---- */
 const aiPage = async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
 let opening = null;
@@ -152,10 +174,13 @@ async function goTo(at, dir) {
   tell(now.tab, { type: 'enter', dir, item: now.id });
 }
 
-/* ---- the notes window, on the second screen when there is one ---- */
+/* ---- the second window: tools and notes, on the second screen when there is one ---- */
 async function openNotes(from) {
   const id = await change(s => { s.last = from; return s.notes; });
-  if (id && await chrome.windows.update(id, { focused: true }).catch(() => null)) { tell(from, { type: 'remote', cmd: 'state' }); return; }
+  if (id && await chrome.windows.update(id, { focused: true }).catch(() => null)) {
+    if (!(await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).some(c => c.windowId === id)) for (const t of await chrome.tabs.query({ windowId: id })) chrome.tabs.reload(t.id);   // it crashed
+    tell(from, { type: 'remote', cmd: 'state' }); return;
+  }
   const win = await chrome.windows.get((await chrome.tabs.get(from)).windowId), mid = { x: win.left + win.width / 2, y: win.top + win.height / 2 };
   const screens = await chrome.system.display.getInfo(), on = d => mid.x >= d.bounds.left && mid.x < d.bounds.left + d.bounds.width && mid.y >= d.bounds.top && mid.y < d.bounds.top + d.bounds.height;
   const other = screens.find(d => !on(d)), here = screens.find(on) || screens[0], { notesAt } = await chrome.storage.local.get('notesAt');
@@ -173,9 +198,12 @@ const name = p => p.name || Sharh.t('untitled');
 const pageIn = async (projectId, key) => (await Store.items(projectId)).find(i => i.type === 'page' && Store.marksKey(i) === key);
 const DO = {
   async badge(m, tab) {
-    if (!tab) return;
-    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#ffd92e' }); chrome.action.setBadgeTextColor({ tabId: tab.id, color: '#17181c' });
-    chrome.action.setBadgeText({ tabId: tab.id, text: m.text });
+    if (tab && !m.hid) await change(s => { s.cover = s.cover.filter(x => x !== tab.id); });   // switched off on the page itself
+    if (!tab || (!m.text && (await change(s => s.rec))?.tabs.includes(tab.id))) return;   // while steps are recorded the icon counts them
+    // The step number, or dots while private details are hidden. Both sit on the icon, outside the page.
+    const name = chrome.runtime.getManifest().action.default_title; if (m.hid) Sharh.pickLang(await Sharh.settings());
+    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: m.hid && !m.text ? '#2fd17a' : '#ffd92e' }); chrome.action.setBadgeTextColor({ tabId: tab.id, color: '#17181c' });
+    chrome.action.setBadgeText({ tabId: tab.id, text: m.text || (m.hid ? '•••' : '') }); chrome.action.setTitle({ tabId: tab.id, title: m.hid ? `${name}\n${Sharh.t('guardSign')}` : name });
   },
   hello: (m, tab) => change(async s => {
     const it = s.fresh[tab.id] && await Store.item(s.fresh[tab.id]); delete s.fresh[tab.id];
@@ -214,6 +242,7 @@ const DO = {
   async x(m) { const p = await currentProject(); await Store.addLink(p.id, `https://x.com/${m.title.slice(1)}/status/${m.xid}`); announce({ type: 'library-changed' }); return { name: name(p) }; },
   pdf: (m, tab) => picture(tab),
   library: () => library(),
+  zoom: async (m, tab) => ({ zoom: await chrome.tabs.getZoom(tab.id) }),
   notes: (m, tab) => openNotes(tab.id),
   open: (m, tab) => change(async s => { s.run = null; const it = await Store.item(m.id); if (it) await openItem(s, it, tab.windowId, true); }),
   run: (m, tab) => startRun(m.projectId, tab.windowId, m.present),
@@ -225,6 +254,7 @@ const DO = {
   state: (m, tab) => change(s => { if (tab && (m.presenting || !s.last)) s.last = tab.id; }),
   remote: async m => tell(m.tab, m),
   last: () => change(s => s.last),
+  desk: () => change(s => ({ last: s.last, open: [...new Set([s.last, ...s.open, s.stage])].filter(Boolean) })),   // the pages the second window can work with
   async site(m) {
     // Chrome allows the question only straight after a click, so it comes before anything else.
     if (m.on && !await chrome.permissions.request({ origins: [`*://${m.host}/*`] })) return { no: true };
@@ -232,6 +262,19 @@ const DO = {
     await chrome.storage.local.set({ settings: s }); await syncSites();
     return { on: m.on };
   },
+  async every(m) {
+    // Asked straight after the click, like above. Giving the permission back takes the chosen sites with it, so those are asked for again: Chrome remembers them and shows no question.
+    if (m.on) { if (!m.asked && !await chrome.permissions.request({ origins: [EVERY] })) return { no: true }; }
+    else await Promise.all([chrome.permissions.remove({ origins: [EVERY, '<all_urls>'] }), m.sites?.length && chrome.permissions.request({ origins: m.sites.map(h => `*://${h}/*`) })].map(p => Promise.resolve(p).catch(() => {})));
+    const s = await Sharh.settings(); s.guard.every = m.on;
+    if (!m.on) { const kept = []; for (const h of s.guard.sites) if (await can(`*://${h}/*`)) kept.push(h); s.guard.sites = kept; }
+    await chrome.storage.local.set({ settings: s }); await syncSites(); if (m.on) await coverTabs();
+    return { on: m.on, sites: s.guard.sites };
+  },
+  show: (m, tab) => tell(tab.id, { type: 'show', on: m.on }),
+  cover: m => coverTab(m.tab),
+  limits: m => openPage(HOME + 'limits.html' + (/^#[\w-]+$/.test(m.at) ? m.at : ''), HOME + 'limits.html'),
+  async tabs() { const url = HOME + 'tabs.html', [ctx] = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).filter(c => c.documentUrl === url); if (ctx) await front(ctx.tabId); else await chrome.windows.create({ url, type: 'popup', width: 480, height: 640 }); },
   'ai-check': aiCheck,
   async 'ai-wake'() { if ((await aiState()).state === 'ready') await wakeAi(); },
   async 'ai-get'() {
@@ -249,3 +292,4 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => DO[m.type](m, sender.tab))().then(v => reply(v ?? { ok: true }), e => reply({ error: /permission|activeTab/i.test(e.message) ? 'permission' : e.message }));
   return true;
 });
+importScripts('guide-back.js', 'icon-back.js', 'practice-back.js');

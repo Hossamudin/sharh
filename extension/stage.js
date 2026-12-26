@@ -84,10 +84,10 @@ async function show(it, atEnd = false) {
 }
 // X renders posts at 550px wide; scale the post up so it fills the frame.
 function fit() {
-  const c = $('canvas'), room = c.clientHeight - (document.documentElement.classList.contains('presenting') ? 48 : 160);
+  const c = $('canvas'), beside = !document.documentElement.classList.contains('presenting') && /left|right/.test(document.documentElement.dataset.bar) ? 240 : 48, room = c.clientHeight - (document.documentElement.classList.contains('presenting') ? 48 : 160);
   for (const s of slides.values()) {
     if (s.type !== 'x') continue;
-    const k = Math.max(0.5, Math.min(room / s.height, (c.clientWidth - 48) / X_WIDTH, 2.4));
+    const k = Math.max(0.5, Math.min(room / s.height, (c.clientWidth - beside) / X_WIDTH, 2.4));
     Object.assign(s.media.style, { width: X_WIDTH + 'px', height: s.height + 'px', transform: `scale(${k})` });
     Object.assign(s.media.parentElement.style, { width: X_WIDTH * k + 'px', height: s.height * k + 'px' });
   }
@@ -101,6 +101,7 @@ addEventListener('message', e => {
 
 overlay.setGutter($('rail').offsetWidth);
 overlay.hooks.present = on => { document.documentElement.classList.toggle('presenting', on); fit(); };
+overlay.hooks.side = side => { const d = document.documentElement.dataset; if (d.bar !== side) { d.bar = side; fit(); } };   // the picture leaves room for the toolbar
 overlay.hooks.state = () => current?.title;
 overlay.hooks.end = dir => {
   const next = items[items.findIndex(i => i.id === current?.id) + dir];

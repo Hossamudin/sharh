@@ -1,0 +1,26 @@
+html, body { height: auto; }
+body { width: 330px; overflow: hidden; }
+body:not(.ready) { visibility: hidden; }
+header { display: flex; align-items: center; gap: 9px; padding: 10px 14px 8px; }
+h1 { flex: 1; font-size: 15px; font-weight: 700; }
+#lang { min-height: 28px; padding: 2px 9px; font-size: 13px; }
+#say { margin: 0 14px 8px; color: var(--mute); font-size: 13px; } #say.alert { color: var(--mark); } #say a { color: inherit; text-underline-offset: 3px; } #say a:hover { color: var(--text); }
+main { display: grid; gap: 1px; padding: 0 8px; }
+.row { width: 100%; justify-content: flex-start; background: none; min-height: 34px; padding: 5px 9px; white-space: normal; text-align: start; line-height: 1.35; }
+.row:hover, .row:focus-visible { background: var(--raise); }
+.row > span { flex: 1; min-width: 0; }
+.row small { display: block; color: var(--mute); font-size: 12px; }
+.row kbd { background: none; border: 0; padding: 0; color: var(--mute); font-weight: 400; white-space: nowrap; }
+.row.main { background: var(--mark); min-height: 42px; margin-bottom: 5px; }
+.row.main:hover { background: #ffe569; } .row.main kbd { color: #4d4611; }
+.row.main:focus-visible { outline-color: #fff; }
+.row:disabled { opacity: 1; } .row:disabled:hover { background: none; } .row:disabled i { opacity: .45; }
+.row i { flex: none; width: 32px; height: 18px; border-radius: 9px; background: #4a4d57; position: relative; }
+.row i::after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+.row[aria-checked=true] i { background: #2fd17a; } .row[aria-checked=true] i::after { inset-inline-start: 16px; }
+hr { width: calc(100% - 18px); border: 0; border-top: 1px solid var(--line); margin: 5px 9px; }
+footer { display: grid; justify-items: start; margin-top: 6px; padding: 6px 8px 10px; border-top: 1px solid var(--line); background: var(--ink); }
+footer .row { font-size: 13px; color: var(--mute); }
+#key { font-size: 13px; min-height: 30px; padding: 4px 9px; color: var(--mark); white-space: normal; text-align: start; }
+footer a { color: var(--mute); font-size: 12px; margin: 3px 9px 0; text-underline-offset: 3px; } footer a:hover { color: var(--text); }
+@media (forced-colors: active) { .row i { border: 1px solid; } .row i::after { background: ButtonText; } }

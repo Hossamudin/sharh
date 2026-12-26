@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sharh</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="limits.css">
+</head>
+<body>
+<header>
+  <div class="top"><h1 id="title"></h1><button id="lang" class="quiet" type="button" data-t="lang"></button></div>
+  <p id="lead"></p>
+</header>
+<div class="wrap">
+  <div class="side">
+    <input id="ask" type="search" autocomplete="off" spellcheck="false">
+    <button id="leak" type="button" aria-pressed="false"></button>
+    <nav id="nav"></nav>
+  </div>
+  <main>
+    <p id="count" role="status"></p>
+    <div id="none" hidden><p></p><button type="button"></button></div>
+    <div id="list"></div>
+    <p id="more"></p>
+  </main>
+</div>
+<script src="shared.js"></script>
+<script src="limits-text.js"></script>
+<script src="limits.js"></script>
+</body>
+</html>
